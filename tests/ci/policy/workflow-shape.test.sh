@@ -113,6 +113,7 @@ required = [
     "commit identity",
     "ML-DSA-65 verifier",
     "gate",
+    "folder limit",
 ]
 
 violations = []
