@@ -211,7 +211,8 @@ jobs:
   # The other half of the size rule: line-limit.yml counts the lines of every file, and this counts the
   # files of every folder, twenty at most. The script and its list of exceptions
   # (.github/folder-limit-exceptions.txt) are read from the base commit, so a pull request cannot raise a
-  # ceiling for itself. It is not in the ruleset; making it required is the owner's decision.
+  # ceiling for itself. It is a required check, named `folder limit` in the ruleset and in the list
+  # of tests/ci/policy/workflow-shape.test.sh.
   folder-limit:
     name: folder limit
     # A newer push to the same pull request supersedes the count of the older commit.
