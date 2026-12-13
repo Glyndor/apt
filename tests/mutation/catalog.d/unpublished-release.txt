@@ -1,0 +1,26 @@
+# The guards of the hourly check that says whether the newest release of a product is in
+# the served archive and starts the publication of one that is not. Same format as
+# tests/mutation/catalog.txt, which says what every field means.
+unpublished-release-usage	scripts/monitoring/unpublished-release.sh	if [ "$#" -ne 2 ]; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-mktemp	scripts/monitoring/unpublished-release.sh	work="$(mktemp -d)" || {	work="$(TMPDIR=/tmp mktemp -d)" || {	tests/monitoring/unpublished-release.test.sh
+unpublished-release-no-roster	scripts/monitoring/unpublished-release.sh	if [ -z "$specs" ] || [ -z "$archs_all" ]; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-arch-name	scripts/monitoring/unpublished-release.sh	[[ "$arch" =~ ^[a-z0-9]+$ ]] || fail "'$arch' in ARCHITECTURES is not an architecture name"	[[ "$arch" =~ ^[a-z0-9]+$ ]] || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-curl-fail	scripts/monitoring/unpublished-release.sh	|| fail "could not read $url, so what the archive serves is not known"	|| true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-empty-index	scripts/monitoring/unpublished-release.sh	[ -s "$work/index-$arch" ] || fail "$url returned no content, so what the archive serves is not known"	[ -s "$work/index-$arch" ] || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-product-name	scripts/monitoring/unpublished-release.sh	[[ "$p" =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "the roster names '$p', which is not a plain product name"	[[ "$p" =~ ^[a-z0-9][a-z0-9-]*$ ]] || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-release-read	scripts/monitoring/unpublished-release.sh	|| fail "could not read the newest release of $org/$p: $(head -c 200 "$err")"	|| true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-empty-tag	scripts/monitoring/unpublished-release.sh	if [ -z "$tag" ] || [ -z "$published" ] || [ "$published" = null ]; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-undeclared-arch	scripts/monitoring/unpublished-release.sh	[ -s "$work/index-$arch" ] || fail "$p declares $arch, which ARCHITECTURES does not list"	[ -s "$work/index-$arch" ] || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-no-repository	scripts/monitoring/unpublished-release.sh	[ -n "${GITHUB_REPOSITORY:-}" ] || fail "GITHUB_REPOSITORY is not set, and the publish runs of this repository are needed to decide"	[ -n "${GITHUB_REPOSITORY:-}" ] || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-runs-read	scripts/monitoring/unpublished-release.sh	fail "could not list the publish runs of $GITHUB_REPOSITORY: $(head -c 200 "$err")"	true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-runs-not-list	scripts/monitoring/unpublished-release.sh	if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$runs"; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-stuck	scripts/monitoring/unpublished-release.sh	if jq -e 'any(.[]; .conclusion == "success")' >/dev/null 2>&1 <<<"$after"; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-two-hour-limit	scripts/monitoring/unpublished-release.sh	- 7200 ))	- 0 ))	tests/monitoring/unpublished-release.test.sh
+unpublished-release-limit-inclusive	scripts/monitoring/unpublished-release.sh	.createdAt < $limit	.createdAt <= $limit	tests/monitoring/unpublished-release.test.sh
+unpublished-release-success-filter	scripts/monitoring/unpublished-release.sh	any(.[]; .conclusion == "success")	any(.[]; true)	tests/monitoring/unpublished-release.test.sh
+unpublished-release-three-runs	scripts/monitoring/unpublished-release.sh	if [ "$unsuccessful" -ge 3 ]; then	if [ "$unsuccessful" -ge 4 ]; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-output-write	scripts/monitoring/unpublished-release.sh	>>"$GITHUB_OUTPUT" || fail "could not write the verdict to GITHUB_OUTPUT"	>>"$GITHUB_OUTPUT" || true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-arch-plain	scripts/monitoring/unpublished-release.sh	|| fail "the roster gives $p the architecture '$a', which is not a plain name"	|| true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-now-format	scripts/monitoring/unpublished-release.sh	|| fail "UNPUBLISHED_NOW is not a UTC time like 2026-12-13T12:00:00Z"	|| true	tests/monitoring/unpublished-release.test.sh
+unpublished-release-old-run	scripts/monitoring/unpublished-release.sh	if jq -e --arg limit "$limit" 'any(.[]; .status != "completed" and .createdAt < $limit)' >/dev/null 2>&1 <<<"$runs"; then	if false; then	tests/monitoring/unpublished-release.test.sh
+unpublished-release-recent-run	scripts/monitoring/unpublished-release.sh	if jq -e 'any(.[]; .status != "completed")' >/dev/null 2>&1 <<<"$runs"; then	if false; then	tests/monitoring/unpublished-release.test.sh

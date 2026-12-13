@@ -41,6 +41,7 @@ PINNED = {
         "scripts/verify/verify-installers.sh",
         "scripts/verify/verify-published.sh",
     ],
+    "unpublished-release.yml": ["scripts/monitoring/unpublished-release.sh"],
 }
 passed = failed = 0
 
