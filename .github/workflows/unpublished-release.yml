@@ -1,17 +1,21 @@
 # A product only reaches the archive at the next publication, and the daily publication
-# can start many hours late. So I compare the newest release of every product with what the
-# archive serves, and the run says which one is not there yet. It is started by hand for now;
-# its hourly schedule arrives together with the job that watches that schedule.
+# can start many hours late. So every hour I compare the newest release of every product
+# with what the archive serves, and I start the publication when one of them is not there
+# yet. No product holds a credential of this repository: the start is made with the token
+# of this run, which GitHub allows for a workflow_dispatch of the same repository.
 name: Unpublished release
 
 on:
+  schedule:
+    - cron: "47 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One group for every run would let GitHub drop the run that is still waiting when the next one
-# queues, even with cancel-in-progress off. So each run outside a pull request has its own group.
+# One group for every scheduled run would let GitHub drop the run that is still waiting when the
+# next one queues, even with cancel-in-progress off, and a scheduled run that never ends is one the
+# freshness watcher cannot count. So each run outside a pull request has its own group.
 concurrency:
   group: unpublished-release-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   # A scheduled run is never replaced by the next one (see cancel-policy.test.sh).
@@ -42,3 +46,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/monitoring/unpublished-release.sh .github/workflows/publish.yml "$BASE_URL"
+
+  # The only job of this file that can start a workflow. It checks nothing out, downloads
+  # nothing and holds no secret: its one command starts the publication, whose concurrency
+  # group makes a second start wait for the first.
+  start:
+    name: Start the publication
+    needs: check
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.verdict == 'dispatch' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start publish.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh workflow run publish.yml --repo "$REPOSITORY" --ref main

@@ -7,12 +7,14 @@
 #             organisation, which is a setting no file here records and no pull request
 #             can see change.
 #   levels    a level is read, write or none; `write-all` and `read-all` are not a list.
-#   writes    no workflow holds a write, and only one job does: the job that cancels the
+#   writes    no workflow holds a write, and only two jobs do: the job that cancels the
 #             other runs of a pull request that failed, which needs `actions: write` to end
-#             them. Nothing else in this repository needs one: the publish job writes to R2
-#             and to Cloudflare with their own credentials, and to nothing in GitHub. A job
-#             that has to is the change that adds a case here saying which job and why, so a
-#             write is never a line a pull request slips in.
+#             them, and the job that starts the publication when a release of a product is
+#             not served yet, which needs it to start a workflow. Nothing else in this
+#             repository needs one: the publish job writes to R2 and to Cloudflare with
+#             their own credentials, and to nothing in GitHub. A job that has to is the
+#             change that adds a case here saying which job and why, so a write is never a
+#             line a pull request slips in.
 #   secrets   a job that names `secrets.*` declares its own `permissions:` and does not
 #             inherit the workflow's. It is the job that holds the signing key, the bucket
 #             credentials and the purge token, and what its token can do should be written
@@ -57,7 +59,7 @@ LEVELS = {"read", "write", "none"}
 # `secrets.NAME` or `secrets['NAME']` as an expression names one; a file called check-secrets.sh does not.
 SECRET = re.compile(r"(?<![\w.-])secrets(?:\.\w|\[)")
 
-# The one job of this repository that holds a write, and the scope of it.
+# The two jobs of this repository that hold a write, and the scope of it.
 #
 #   cancel-others   the job that ends the other runs of a pull request whose work has
 #                   failed. Cancelling a run is `actions: write`, and the write is on that
@@ -67,8 +69,15 @@ SECRET = re.compile(r"(?<![\w.-])secrets(?:\.\w|\[)")
 #                   is that branch, so the script it runs is the copy of the default
 #                   branch, which
 #                   tests/ci/cancel/others.test.sh holds.
+#   start           the job of unpublished-release.yml that starts the publication when a
+#                   release of a product is not served yet. Starting a workflow is
+#                   `actions: write`, and the write is on that job alone. It checks
+#                   nothing out, downloads nothing and names no secret: its one command
+#                   starts publish.yml on main, and the comparison that decides it runs in
+#                   another job that can only read.
 ALLOWED_WRITES = {
     ("cancel-others.yml", "cancel-others"): frozenset({"actions"}),
+    ("unpublished-release.yml", "start"): frozenset({"actions"}),
 }
 
 files = sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml")))
@@ -144,7 +153,7 @@ fixture() {
 	if cmp -s "$BAD/$1" "$HERE/.github/workflows/$1"; then echo "FIXTURE INERT: $1 $2"; fi
 }
 
-check "every workflow declares its permissions, only the cancel job writes and a job with a secret has its own" "" "$(violations)"
+check "every workflow declares its permissions, only the allowed jobs write and a job with a secret has its own" "" "$(violations)"
 
 fixture tests.yml '/^permissions:$/,/^  contents: read$/d'
 check "a workflow with no permissions of its own is named" \
@@ -171,14 +180,17 @@ check "a job that grants write-all is named for the job, twice as there are two"
 	"commit-hygiene.yml: commit-identity grants write-all; name each permission, \`{}\` when it needs none
 commit-hygiene.yml: secret-scan grants write-all; name each permission, \`{}\` when it needs none" "$(violations "$BAD")"
 
-# The one job that holds a write: the scope it needs is accepted, and every
-# other scope, in that job and in any other, is named.
+# The jobs that hold a write: the scope each one needs is accepted, and every
+# other scope, in those jobs and in any other, is named.
 fixture cancel-others.yml 's/^      actions: write      # only in this job$/      actions: write\n      contents: write/'
 check "a write the cancel job does not need is named for the job" \
 	"cancel-others.yml: cancel-others holds contents: write; nothing in this repository writes to GitHub" "$(violations "$BAD")"
+fixture unpublished-release.yml 's/^      actions: write$/      actions: write\n      contents: write/'
+check "a write the start job does not need is named for the job" \
+	"unpublished-release.yml: start holds contents: write; nothing in this repository writes to GitHub" "$(violations "$BAD")"
 rm -f "$BAD"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
 printf 'on: push\npermissions:\n  contents: read\njobs:\n  other:\n    permissions:\n      contents: read\n      actions: write\n    runs-on: ubuntu-26.04\n    steps:\n      - run: true\n' > "$BAD/extra.yaml"
-check "a write in a job that is not the cancel job is named for the job" \
+check "a write in a job that is not an allowed job is named for the job" \
 	"extra.yaml: other holds actions: write; nothing in this repository writes to GitHub" "$(violations "$BAD")"
 fixture cancel-others.yml 's/^      actions: write      # only in this job$//'
 check "the cancel job without its write is accepted" "" "$(violations "$BAD")"
