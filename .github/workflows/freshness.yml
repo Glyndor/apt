@@ -213,9 +213,12 @@ jobs:
       workflow: health-check.yml
       max-age-days: 1
 
-  # An hourly cron keeps a limit of its own: GitHub starts the scheduled runs late and
-  # drops some of them, so six hours without one successful scheduled run is the sign
-  # that the check itself stopped.
+  # An hourly cron keeps a limit of its own, and it is not a few hours. GitHub
+  # delivers far fewer scheduled runs here than a cron asks for: the first six
+  # hours of this cron had none, and the schedules of this repository that ask
+  # for more than one run a day get one or two. So the limit is one day, the
+  # one health-check.yml has: a day without one successful scheduled run is the
+  # sign that the check itself stopped.
   freshness-unpublished-release:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.schedule != 'false' }}
@@ -225,7 +228,7 @@ jobs:
     uses: ./.github/workflows/reusable-schedule-freshness.yml
     with:
       workflow: unpublished-release.yml
-      max-age-hours: 6
+      max-age-days: 1
 
   # The watcher watches itself, and this is the last link rather than a joke.
   #
