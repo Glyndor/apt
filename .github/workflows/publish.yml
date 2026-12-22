@@ -398,6 +398,19 @@ jobs:
             ./scripts/verify/verify-debs.sh --require-tag "debs/$p" keyring/glyndor-release-ed25519.b64 "$p" "$tag"
           done
 
+      # The release key says who signed a package, not where it was built. Each .deb also has to carry the provenance
+      # attestation its own release workflow made for this tag, on a runner GitHub hosts.
+      - name: Verify product .deb provenance attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for spec in $PRODUCTS; do
+            p="${spec%%:*}"
+            # A missing tag file gives an empty tag, which the script refuses.
+            ./scripts/verify/verify-attestations.sh "$p" "$(cat "tags/$p")" "debs/$p"
+          done
+
       # Whoever can write the bucket can serve an older signed index again. What the last publication put there is
       # recorded in its own run, which the bucket cannot change; the step below judges the served index against it.
       - name: Read what the last publication recorded
