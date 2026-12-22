@@ -492,3 +492,7 @@ folder-limit-duplicate-exception-is-refused	scripts/quality/structure/folder-lim
 folder-limit-a-folder-over-the-base-is-refused	scripts/quality/structure/folder-limit.sh	if [ -n "${BASE:-}" ] && [ "$count" -gt "${parsed["$dir"]:-20}" ]; then	if false; then	tests/quality/structure/folder-limit.test.sh
 folder-limit-the-verdict-reaches-the-caller	scripts/quality/structure/folder-limit.sh	if [ "$failed" -ne 0 ]; then exit 1; fi	:	tests/quality/structure/folder-limit.test.sh
 folder-limit-the-rule-comes-from-the-base	.github/workflows/tests.yml	git show "$base_commit:$path" > "$gate"	cp "$path" "$gate"	tests/quality/structure/folder-limit.test.sh
+
+# The provenance gate of the product .deb files (scripts/verify/verify-attestations.sh).
+verify-attestations-refusal-exits	scripts/verify/verify-attestations.sh	die() { echo "::error::verify-attestations: $*" >&2; exit 1; }	die() { echo "::error::verify-attestations: $*" >&2; }	tests/verify/verify-attestations.test.sh
+verify-attestations-hosted-runners	scripts/verify/verify-attestations.sh	--deny-self-hosted-runners > /dev/null	> /dev/null	tests/verify/verify-attestations.test.sh
