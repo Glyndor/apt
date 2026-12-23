@@ -69,6 +69,8 @@ SECRET = re.compile(r"(?<![\w.-])secrets(?:\.\w|\[)")
 #                   is that branch, so the script it runs is the copy of the default
 #                   branch, which
 #                   tests/ci/cancel/others.test.sh holds.
+#   retry           the job of scheduled-retry.yml that starts a failed scheduled run again
+#                   and writes its issue. It runs only the script of the default branch.
 #   start           the job of unpublished-release.yml that starts the publication when a
 #                   release of a product is not served yet. Starting a workflow is
 #                   `actions: write`, and the write is on that job alone. It checks
@@ -78,6 +80,7 @@ SECRET = re.compile(r"(?<![\w.-])secrets(?:\.\w|\[)")
 ALLOWED_WRITES = {
     ("cancel-others.yml", "cancel-others"): frozenset({"actions"}),
     ("unpublished-release.yml", "start"): frozenset({"actions"}),
+    ("scheduled-retry.yml", "retry"): frozenset({"actions", "issues"}),
 }
 
 files = sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml")))

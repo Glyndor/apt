@@ -63,6 +63,10 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$2" >> "$GH_LOG"
+if [ -n "${STUB_ERROR:-}" ]; then
+	echo "gh: $STUB_ERROR" >&2
+	exit 1
+fi
 case "$2" in
 *per_page=1) printf '%s' "$STUB_TOTAL" ;;
 *created=*) printf '%s' "$STUB_WINDOWED" ;;
@@ -114,7 +118,7 @@ head_date() { date -u -d "@$(git -C "$WORK/r" log -1 --format=%ct)" +%Y-%m-%dT%H
 run() { # $1=dir $2=total scheduled runs $3=newest run (unwindowed) -> out, rc
 	: > "$WORK/gh.log"
 	out="$(cd "$1" && PATH="$WORK/bin:$PATH" GH_LOG="$WORK/gh.log" STUB_TOTAL="$2" STUB_WINDOWED="" \
-		STUB_LATEST="$3" GH_TOKEN=dummy REPO=owner/repo WORKFLOW=new.yml MAX_AGE_DAYS=15 \
+		STUB_LATEST="$3" STUB_ERROR="${STUB_ERROR:-}" GH_TOKEN=dummy REPO=owner/repo WORKFLOW=new.yml MAX_AGE_DAYS=15 \
 		MAX_AGE_HOURS='' ANY_CONCLUSION=false bash -e -o pipefail "$WORK/step.sh" 2>&1)"
 	rc=$?
 }
@@ -208,6 +212,32 @@ put "2 hours ago" "$(scheduled)" "add the schedule"
 run "$WORK/r" 3 ""
 check "an old workflow with a run on record gets no grace, though its schedule is new" "1" "$rc"
 check "and no grace notice is printed" "0" "$(said "$out" '::notice::new.yml has no scheduled run')"
+
+# GitHub answers 404 for a workflow file it does not know yet: a schedule added on a
+# pull request. With the file in the checkout it has no run on record, and the grace
+# applies as it does for any new cron; without it, the watched workflow does not exist.
+fresh; put "2 hours ago" "$(scheduled)" "add the schedule"
+STUB_ERROR="Not Found (HTTP 404)" run "$WORK/r" 0 ""
+check "a 404 for a cron added today, with the file in the checkout, passes" "0" "$rc"
+check "and says it is in its grace period" "1" "$(said "$out" '::notice::new.yml has no scheduled run on record yet')"
+check "and says nothing does not exist" "0" "$(said "$out" 'does not exist')"
+
+repo 16
+STUB_ERROR="Not Found (HTTP 404)" run "$WORK/r" 0 ""
+check "a 404 for a cron added past the limit, with the file in the checkout, fails" "1" "$rc"
+check "and says there is no run on record" "1" "$(said "$out" 'No successful scheduled run on record for new.yml')"
+
+repo -
+STUB_ERROR="Not Found (HTTP 404)" run "$WORK/r" 0 ""
+check "a 404 with no such file in the checkout fails" "1" "$rc"
+check "and says the watched workflow does not exist" "1" "$(said "$out" 'The watched workflow new.yml does not exist')"
+check "and gives no grace notice" "0" "$(said "$out" '::notice::')"
+
+repo 3
+STUB_ERROR="Server Error (HTTP 500)" run "$WORK/r" 0 ""
+check "any other API error fails as before" "1" "$rc"
+check "and shows the error" "1" "$(said "$out" 'HTTP 500')"
+check "and gives no grace notice" "0" "$(said "$out" '::notice::')"
 
 mkdir -p "$WORK/nogit"; run "$WORK/nogit" 0 ""
 check "a checkout with no history at all fails" "1" "$rc"

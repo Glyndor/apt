@@ -191,11 +191,35 @@ jobs:
           base="repos/${REPO}/actions/workflows/${WORKFLOW}/runs?event=schedule&${status_filter}&per_page=30"
           windowed_url="${base}&created=%3E%3D${cutoff}"
 
+          # GitHub answers 404 for a workflow file it does not know on the default
+          # branch, which is what a schedule added on a pull request looks like
+          # until it is merged. When the file is in the checkout, the workflow has
+          # no run on record and the grace below decides; when it is not, the
+          # watched workflow does not exist. Any other error fails the job.
+          errs="$(mktemp)"
+          trap 'rm -f "$errs"' EXIT
+          workflow_api() { # <url> <jq filter> <answer when the file is new>
+            local out
+            if out=$(gh api "$1" --jq "$2" 2>"$errs"); then
+              printf '%s\n' "$out"
+              return 0
+            fi
+            if grep -q 'HTTP 404' "$errs"; then
+              if [ -f ".github/workflows/${WORKFLOW}" ]; then
+                printf '%s\n' "$3"
+                return 0
+              fi
+              echo "::error::The watched workflow ${WORKFLOW} does not exist: there is no .github/workflows/${WORKFLOW} in the checkout, and GitHub has no runs of it." >&2
+              exit 1
+            fi
+            cat "$errs" >&2
+            exit 1
+          }
+
           latest=""
           good=""
           for attempt in 1 2 3; do
-            latest=$(gh api "$windowed_url" \
-              --jq '[.workflow_runs[].created_at] | max // empty')
+            latest=$(workflow_api "$windowed_url" '[.workflow_runs[].created_at] | max // empty' "")
             if [ -n "$latest" ]; then
               age_seconds=$(( now_s - $(date -u -d "$latest" +%s) ))
               age=$(( age_seconds / unit_seconds ))
@@ -222,14 +246,12 @@ jobs:
           # recent, that is the contradiction the next person needs to see:
           # the run exists but three windowed pages did not include it,
           # which is exactly what the retries exist for.
-          latest=$(gh api "$base" \
-            --jq '[.workflow_runs[].created_at] | max // empty')
+          latest=$(workflow_api "$base" '[.workflow_runs[].created_at] | max // empty' "")
           if [ -z "$latest" ]; then
             # The grace period of a new cron: no scheduled run of any
             # conclusion on record, and a cron added less than the limit ago.
             # Anything else, an unreadable date included, fails as before.
-            any_runs=$(gh api "repos/${REPO}/actions/workflows/${WORKFLOW}/runs?event=schedule&per_page=1" \
-              --jq '.total_count')
+            any_runs=$(workflow_api "repos/${REPO}/actions/workflows/${WORKFLOW}/runs?event=schedule&per_page=1" '.total_count' 0)
             added=""
             if [ "$any_runs" = 0 ] && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
               git fetch --quiet --unshallow --no-tags origin >/dev/null 2>&1 || true

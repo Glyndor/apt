@@ -664,6 +664,11 @@ tests/monitoring/suite-on-main/check-suite-on-main-push.test.sh
 	scripts/monitoring/**
 	tests/monitoring/**
 
+tests/monitoring/retry-scheduled.test.sh
+	scripts/monitoring/retry-scheduled.sh
+	tests/monitoring/**
+	.github/workflows/scheduled-retry.yml
+
 tests/monitoring/unpublished-release.test.sh
 	scripts/monitoring/unpublished-release.sh
 	tests/monitoring/unpublished-release.test.sh

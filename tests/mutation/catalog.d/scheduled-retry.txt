@@ -1,0 +1,21 @@
+# The retry of failed scheduled runs. Same format as tests/mutation/catalog.txt.
+retry-first-only	scripts/monitoring/retry-scheduled.sh	[ "$attempt" = 1 ] && recent "$created" || return 0	recent "$created" || return 0	tests/monitoring/retry-scheduled.test.sh
+retry-quiet	scripts/monitoring/retry-scheduled.sh	if [ -n "$second" ] && [ "$mode" != quiet ]	if [ -n "$second" ] && [ "$mode" != none ]	tests/monitoring/retry-scheduled.test.sh
+retry-reread	scripts/monitoring/retry-scheduled.sh	[ "$attempt" = 3 ] || sleep "$RETRY_SECONDS"	[ "$attempt" = 3 ] || break	tests/monitoring/retry-scheduled.test.sh
+retry-confirm	scripts/monitoring/retry-scheduled.sh	--jq .run_attempt)" = 1 ] || return 0	--jq .run_attempt)" != 0 ] || return 0	tests/monitoring/retry-scheduled.test.sh
+retry-stuck	scripts/monitoring/retry-scheduled.sh	-ge $((STUCK_HOURS * 3600)) ] || return 1	-ge 0 ] || return 1	tests/monitoring/retry-scheduled.test.sh
+retry-second-attempt	scripts/monitoring/retry-scheduled.sh	second="$(failure "$list" 2)"	second="$(failure "$list" 9)"	tests/monitoring/retry-scheduled.test.sh
+retry-seen-url	scripts/monitoring/retry-scheduled.sh	grep -qxF -- "$line"; then	grep -qxF -- "none"; then	tests/monitoring/retry-scheduled.test.sh
+retry-reopen	scripts/monitoring/retry-scheduled.sh	[ "$(jq -r .state <<<"$issue")" = open ] ||	true ||	tests/monitoring/retry-scheduled.test.sh
+retry-author	scripts/monitoring/retry-scheduled.sh	select(.user.login == \"$BOT\" and	select(.user.login != \"\" and	tests/monitoring/retry-scheduled.test.sh
+retry-issue-author	scripts/monitoring/retry-scheduled.sh	.title == $t and .user.login == $b	.title == $t and .user.login != ""	tests/monitoring/retry-scheduled.test.sh
+retry-day	scripts/monitoring/retry-scheduled.sh	-lt 86400 ]	-lt 0 ]	tests/monitoring/retry-scheduled.test.sh
+retry-report-mode	scripts/monitoring/retry-scheduled.sh	report) report_first "$wf" "$list" ;;	report) rerun_once "$wf" rerun "$list" ;;	tests/monitoring/retry-scheduled.test.sh
+retry-since-success	scripts/monitoring/retry-scheduled.sh	[$r[:($ok // length)][] |	[$r[] |	tests/monitoring/retry-scheduled.test.sh
+retry-edited	scripts/monitoring/retry-scheduled.sh	 and .updated_at == .created_at) |	) |	tests/monitoring/retry-scheduled.test.sh
+retry-comment-create	scripts/monitoring/retry-scheduled.sh	gh issue comment "$url" -R "$REPO" --body "$body" >/dev/null	true	tests/monitoring/retry-scheduled.test.sh
+retry-empty-history	scripts/monitoring/retry-scheduled.sh	{ grep . || true; }	grep .	tests/monitoring/retry-scheduled.test.sh
+retry-failed-kind	scripts/monitoring/retry-scheduled.sh	case "$1" in failure | timed_out | startup_failure) return 0 ;; *) return 1 ;; esac; }	case "$1" in failure | timed_out | startup_failure) return 0 ;; *) return 0 ;; esac; }	tests/monitoring/retry-scheduled.test.sh
+retry-empty-listing	scripts/monitoring/retry-scheduled.sh	[ -n "$out" ] || return 1	[ -n "$out" ] || { printf '[]\n'; return 0; }	tests/monitoring/retry-scheduled.test.sh
+retry-unknown-mode	scripts/monitoring/retry-scheduled.sh	echo "::error::unknown mode '$mode' for $wf" >&2	echo "::error::unknown mode '$mode' for $wf" >&2; return 0	tests/monitoring/retry-scheduled.test.sh
+retry-exit-status	scripts/monitoring/retry-scheduled.sh	exit "$rc"	exit 0	tests/monitoring/retry-scheduled.test.sh
