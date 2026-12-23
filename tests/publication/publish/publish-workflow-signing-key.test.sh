@@ -26,7 +26,7 @@ def first(fragment):
 
 
 count = first('[ "$SEC_COUNT" -eq 1 ] || {')
-membership = first("| awk -F: '/^fpr:/{print $10}' | grep -qxF \"$FPR\"; then")
+membership = first("|| ! grep -qxF \"$FPR\" <<<\"$(awk -F: '/^fpr:/{print $10}' <<<\"$PUBKEY_KEYS\")\"; then")
 index_sig = first('"$(dirname "$0")/add-by-hash.sh" "$OUT_DIR/dists/stable" "$FPR" "$PUBKEY_ASC"')
 bootstrap_sig = first('gpg --batch --local-user "$FPR" --armor --detach-sign \\')
 

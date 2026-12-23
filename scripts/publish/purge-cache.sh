@@ -218,7 +218,7 @@ root_paths="$(find "$BUILT_DIR" -maxdepth 1 -type f -printf '%f\n' \
 # attacking. A run that did not produce both is broken upstream of this step and
 # must not go on to purge a shorter list.
 for _required in glyndor-archive-keyring.deb glyndor-archive-keyring.deb.asc; do
-	printf '%s\n' "$root_paths" | grep -qxF "$_required" \
+	grep -qxF "$_required" <<<"$root_paths" \
 		|| { echo "::error::$_required is missing from $BUILT_DIR; the keyring package and its signature are served together and have to be purged together"; exit 1; }
 done
 

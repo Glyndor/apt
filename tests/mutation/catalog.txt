@@ -150,7 +150,7 @@ release-order-semver-validity	scripts/verify/check-release-order.sh	if not match
 release-order-arch-coverage	scripts/verify/check-release-order.sh	if declared - listed:	if False:	tests/verify/check-release-order.test.sh
 release-order-index-sha	scripts/verify/check-release-order.sh	if [ "$(sha256_of "$dest")" != "$digest" ]; then	if false; then	tests/verify/check-release-order.test.sh
 build-repo-secret-key-count	scripts/build/build-repo.sh	[ "$SEC_COUNT" -eq 1 ] || { echo "::error::expected exactly one secret key in GLYNDOR_APT_GPG_PRIVATE_KEY, found $SEC_COUNT" >&2; exit 1; }	[ "$SEC_COUNT" -eq 1 ] || true	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
-build-repo-key-in-keyring	scripts/build/build-repo.sh	if ! gpg --batch --with-colons --show-keys "$PUBKEY_ASC" \	if false && gpg --batch --with-colons --show-keys "$PUBKEY_ASC" \	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
+build-repo-key-in-keyring	scripts/build/build-repo.sh	|| ! grep -qxF "$FPR" <<<"$(awk -F: '/^fpr:/{print $10}' <<<"$PUBKEY_KEYS")"; then	|| false; then	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
 build-repo-bootstrap-missing	scripts/build/build-repo.sh	[ -f "$BOOTSTRAP" ] || { echo "no such keyring package: $BOOTSTRAP" >&2; exit 1; }	[ -f "$BOOTSTRAP" ] || true	tests/build/build-repo.test.sh
 build-repo-bootstrap-name	scripts/build/build-repo.sh	[ "$(basename "$BOOTSTRAP")" = glyndor-archive-keyring.deb ] \	true \	tests/build/build-repo.test.sh
 build-repo-bootstrap-package	scripts/build/build-repo.sh	[ "$(dpkg-deb -f "$BOOTSTRAP" Package 2>/dev/null)" = glyndor-archive-keyring ] \	true \	tests/build/build-repo.test.sh
