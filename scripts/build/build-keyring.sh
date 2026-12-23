@@ -158,7 +158,7 @@ key_count="$(printf '%s' "$pub_lines" | grep -c . || true)"
 # The file is a public keyring. `gpg --dearmor` copies every packet it is given,
 # secret ones included, and the count above only looks at `pub:` records, so a
 # private key pasted next to the public one would be published in the package.
-if gpg --show-keys --with-colons "$ROOT/usr/share/keyrings/glyndor.gpg" 2>/dev/null | grep -q '^sec:'; then
+if grep -q '^sec:' < <(gpg --show-keys --with-colons "$ROOT/usr/share/keyrings/glyndor.gpg" 2>/dev/null); then
 	echo "::error::the keyring input carries a SECRET key; refusing to package it" >&2
 	exit 1
 fi

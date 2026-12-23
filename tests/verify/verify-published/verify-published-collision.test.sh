@@ -42,6 +42,25 @@ cp "$DIST/main/binary-amd64/Packages" "$DIST/main/binary-amd64-copy"
 write_release "$TRUSTED_KEY"
 assert 0 "a look-alike name that maps to a name of its own is accepted" -- run
 
+build_archive
+# Thousands of colliding pairs, so the duplicate list is longer than a pipe
+# buffer: with `head -n 1` the sort/uniq stage was still writing when head left,
+# and under pipefail and set -e the run died before it printed a name. Every
+# pair maps to the same saved name, and the first one in byte order is the one
+# the message must name. The entry cap is raised for this run only, because the
+# index is the only set saved under names and 200 entries cannot fill a pipe.
+probe="$DIST/main/collision-probe-entry-name-padding"
+mkdir -p "$probe"
+for i in $(seq 0 3999); do
+	printf 'x\n' > "$probe/a$i"
+	printf 'x\n' > "$DIST/main/collision-probe-entry-name-padding_a$i"
+done
+write_release "$TRUSTED_KEY"
+export VERIFY_PUBLISHED_MAX_ENTRIES=10000
+assert_error 1 "map to the same saved name (main_collision-probe-entry-name-padding_a0)" \
+	"thousands of collisions still name the first shadowed path" -- run
+unset VERIFY_PUBLISHED_MAX_ENTRIES
+
 echo
 echo "$pass passed, $fail failed"
 printf 'DONE %s %d %d\n' "${BASH_SOURCE[0]##*/}" "$pass" "$fail"
