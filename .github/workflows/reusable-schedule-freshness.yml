@@ -226,7 +226,7 @@ jobs:
             --jq '[.workflow_runs[].created_at] | max // empty')
           if [ -z "$latest" ]; then
             # The grace period of a new cron: no scheduled run of any
-            # conclusion on record, and a file added less than the limit ago.
+            # conclusion on record, and a cron added less than the limit ago.
             # Anything else, an unreadable date included, fails as before.
             any_runs=$(gh api "repos/${REPO}/actions/workflows/${WORKFLOW}/runs?event=schedule&per_page=1" \
               --jq '.total_count')
@@ -236,7 +236,26 @@ jobs:
             fi
             if [ "$any_runs" = 0 ] \
               && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ]; then
-              added=$(git log -1 --diff-filter=A --format=%ct -- ".github/workflows/${WORKFLOW}" 2>/dev/null) || added=""
+              # The grace is counted from the commit that added the cron, not
+              # the one that added the file. A workflow that was on the branch
+              # long before it gained a schedule has no run on record either,
+              # and its watcher would be born red. Walk the commits that touch
+              # the file, newest first, and take the first one that adds a cron
+              # line while its parent version has none: a commit that only
+              # moves or edits a cron the file already had is not that commit.
+              # A cron removed and added again starts the grace over; that is
+              # accepted, because it needs write access to the default branch.
+              # Nothing found means no grace, never the file's add date.
+              workflow_path=".github/workflows/${WORKFLOW}"
+              for commit in $(git log --no-merges --format=%H -- "$workflow_path" 2>/dev/null); do
+                change=$(git show --format= --patch "$commit" -- "$workflow_path" 2>/dev/null) || change=""
+                before=$(git show "${commit}^:${workflow_path}" 2>/dev/null) || before=""
+                if grep -qE '^\+[[:space:]]*-[[:space:]]*cron:' <<<"$change" \
+                  && ! grep -qE '^[[:space:]]*-[[:space:]]*cron:' <<<"$before"; then
+                  added=$(git log -1 --format=%ct "$commit" 2>/dev/null) || added=""
+                  break
+                fi
+              done
             fi
             # A commit date is the committer's to set. One in the future would
             # keep a dead cron in its grace period for as long as it says, so
@@ -246,12 +265,12 @@ jobs:
             fi
             if [[ "$added" =~ ^[0-9]+$ ]] && [ $(( (now_s - added) / unit_seconds )) -lt "$limit" ]; then
               ends=$(date -u -d "@$(( added + limit * unit_seconds ))" +%Y-%m-%dT%H:%M:%SZ)
-              echo "::notice::${WORKFLOW} has no scheduled run on record yet. Its file was added to the branch on $(date -u -d "@${added}" +%Y-%m-%dT%H:%M:%SZ), so it is in its grace period until ${ends}; after that it must have ${what} scheduled runs within the ${limit_name} limit."
+              echo "::notice::${WORKFLOW} has no scheduled run on record yet. Its schedule was added to the branch on $(date -u -d "@${added}" +%Y-%m-%dT%H:%M:%SZ), so it is in its grace period until ${ends}; after that it must have ${what} scheduled runs within the ${limit_name} limit."
               exit 0
             fi
             echo "::error::No ${what} scheduled run on record for ${WORKFLOW}."
             if [ "$any_runs" = 0 ] && ! [[ "$added" =~ ^[0-9]+$ ]]; then
-              echo "The date its file was added to the branch could not be read, or lies in the future, so no grace period applies." >&2
+              echo "The date its schedule was added to the branch could not be read, or lies in the future, so no grace period applies." >&2
             fi
             echo "Either its cron has never fired, or the schedule was dropped." >&2
             echo "Check that the workflow still exists on the default branch, then" >&2
