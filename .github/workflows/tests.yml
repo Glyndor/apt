@@ -190,6 +190,7 @@ jobs:
         ./tests/monitoring/check-tool-versions.test.sh
         ./tests/monitoring/retry-scheduled.test.sh
         ./tests/monitoring/unpublished-release.test.sh
+        ./tests/monitoring/key-expiry.test.sh
         ./tests/quality/lint/check-test-job-not-switchable.test.sh
         ./tests/quality/lint/check-test-job-not-switchable-inputs.test.sh
         ./tests/quality/lint/check-test-job-not-switchable-jobs.test.sh

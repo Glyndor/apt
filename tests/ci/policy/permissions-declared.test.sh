@@ -77,10 +77,13 @@ SECRET = re.compile(r"(?<![\w.-])secrets(?:\.\w|\[)")
 #                   nothing out, downloads nothing and names no secret: its one command
 #                   starts publish.yml on main, and the comparison that decides it runs in
 #                   another job that can only read.
+#   key-expiry      the job of health-check.yml that writes the expiry warning from main and
+#                   runs nothing of the change it reads.
 ALLOWED_WRITES = {
     ("cancel-others.yml", "cancel-others"): frozenset({"actions"}),
     ("unpublished-release.yml", "start"): frozenset({"actions"}),
     ("scheduled-retry.yml", "retry"): frozenset({"actions", "issues"}),
+    ("health-check.yml", "key-expiry"): frozenset({"issues"}),
 }
 
 files = sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml")))

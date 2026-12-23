@@ -1,0 +1,9 @@
+# The warning before the public key expires. Same format as tests/mutation/catalog.txt.
+key-window	scripts/monitoring/key-expiry.sh	[ $((expires - NOW)) -le $((WARN_DAYS * 86400)) ] || continue	true	tests/monitoring/key-expiry.test.sh
+key-reopen	scripts/monitoring/key-expiry.sh	[ "$(jq -r .state <<<"$issue")" = open ] ||	true ||	tests/monitoring/key-expiry.test.sh
+key-no-file	scripts/monitoring/key-expiry.sh	[ "$#" -gt 0 ] || { echo "::error::no key file was named" >&2; exit 1; }	true	tests/monitoring/key-expiry.test.sh
+key-no-key	scripts/monitoring/key-expiry.sh	grep -q '^pub:' <<<"$listing" || { echo "::error::$file holds no public key" >&2; exit 1; }	true	tests/monitoring/key-expiry.test.sh
+key-event-test	scripts/monitoring/key-expiry.sh	if [ "$event" != schedule ] && [ "$event" != workflow_dispatch ]; then	if false; then	tests/monitoring/key-expiry.test.sh
+key-ref-test	scripts/monitoring/key-expiry.sh	if [ "$ref" != refs/heads/main ]; then	if false; then	tests/monitoring/key-expiry.test.sh
+key-event-fall-through	scripts/monitoring/key-expiry.sh	does not write, so nothing is read"; exit 0; fi	does not write, so nothing is read"; fi	tests/monitoring/key-expiry.test.sh
+key-ref-fall-through	scripts/monitoring/key-expiry.sh	is not the default branch, so nothing is read"; exit 0; fi	is not the default branch, so nothing is read"; fi	tests/monitoring/key-expiry.test.sh
