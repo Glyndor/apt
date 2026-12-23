@@ -40,12 +40,12 @@ flag() { # <sha> <what>
 while IFS= read -r sha; do
 	[ -n "$sha" ] || continue
 	author="$(git show -s --format='%ae' "$sha")"
-	printf '%s\n' "$author" | grep -qE "$allowed" || flag "$sha" "the author address"
+	grep -qE "$allowed" <<<"$author" || flag "$sha" "the author address"
 	parents="$(git show -s --format='%P' "$sha")"
 	case "$parents" in
 		*" "*)
 			committer="$(git show -s --format='%ce' "$sha")"
-			printf '%s\n' "$committer" | grep -qE "$allowed" || flag "$sha" "the committer address of a merge"
+			grep -qE "$allowed" <<<"$committer" || flag "$sha" "the committer address of a merge"
 			;;
 	esac
 
@@ -61,7 +61,7 @@ while IFS= read -r sha; do
 			addrs="$(printf '%s\n' "$value" | grep -oE '[^<>[:space:]]+@[^<>[:space:]]+' || true)"
 			if [ -z "$addrs" ]; then flag "$sha" "a $key with no address"; continue; fi
 			while IFS= read -r addr; do
-				printf '%s\n' "$addr" | grep -qE "$allowed" || flag "$sha" "a $key address"
+				grep -qE "$allowed" <<<"$addr" || flag "$sha" "a $key address"
 			done <<< "$addrs"
 		done < <(printf '%s\n' "$message" | grep -iE "^[[:space:]]*$key:" | sed -E 's/^[^:]*:[[:space:]]*//' || true)
 	done

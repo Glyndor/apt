@@ -97,8 +97,11 @@ FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/{print $10
 # committed public keyring. The .asc may carry more than one key during a
 # two-phase rotation (old + new in the overlap), so match the secret against
 # every key in it, not just the first.
-if ! gpg --batch --with-colons --show-keys "$PUBKEY_ASC" \
-	| awk -F: '/^fpr:/{print $10}' | grep -qxF "$FPR"; then
+# The listing is read first and gpg's own status is kept: a keyring gpg cannot
+# read is a failure, not a keyring without our fingerprint, and the check below
+# must not read one as the other.
+if ! PUBKEY_KEYS="$(gpg --batch --with-colons --show-keys "$PUBKEY_ASC")" \
+	|| ! grep -qxF "$FPR" <<<"$(awk -F: '/^fpr:/{print $10}' <<<"$PUBKEY_KEYS")"; then
 	echo "::error::signing key ($FPR) is not present in $PUBKEY_ASC" >&2
 	exit 1
 fi

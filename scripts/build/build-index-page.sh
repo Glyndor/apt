@@ -143,7 +143,7 @@ external_requirements() {
 		case "$seen" in *"|$dep|"*) continue ;; esac
 		seen="$seen$dep|"
 		base="${dep%%[[:space:]|]*}"
-		if printf '%s\n' "$OWN_PACKAGES" | grep -qxF "$base"; then
+		if grep -qxF "$base" <<<"$OWN_PACKAGES"; then
 			continue
 		fi
 		case "$dep" in
