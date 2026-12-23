@@ -673,6 +673,10 @@ tests/monitoring/unpublished-release.test.sh
 	scripts/monitoring/unpublished-release.sh
 	tests/monitoring/unpublished-release.test.sh
 
+tests/monitoring/key-expiry.test.sh
+	scripts/monitoring/key-expiry.sh
+	tests/monitoring/**
+
 # The quality gates read the script they cover. check-editorconfig walks every
 # tracked file, so every tracked file is an input of its verdict and it runs
 # on every pull request.

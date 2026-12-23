@@ -193,3 +193,23 @@ jobs:
           # which is the strict behaviour.
           ./scripts/verify/reference-installers.sh "$expected" "${installers[@]}"
           ./scripts/verify/verify-installers.sh "$BASE_URL" "$expected" "${installers[@]}"
+
+  # Thirty days of warning before the public key this channel publishes expires. Only the public
+  # key is read.
+  key-expiry:
+    name: key expiry
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write an issue when the public key is about to expire
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash ./scripts/monitoring/key-expiry.sh keyring/glyndor-apt-key.asc
