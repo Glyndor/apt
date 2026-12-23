@@ -188,6 +188,7 @@ jobs:
         ./tests/monitoring/suite-on-main/check-suite-on-main-push.test.sh
         ./tests/ci/reusable/reusable-workflow-lint.test.sh
         ./tests/monitoring/check-tool-versions.test.sh
+        ./tests/monitoring/retry-scheduled.test.sh
         ./tests/monitoring/unpublished-release.test.sh
         ./tests/quality/lint/check-test-job-not-switchable.test.sh
         ./tests/quality/lint/check-test-job-not-switchable-inputs.test.sh

@@ -203,6 +203,9 @@ CI is split by responsibility rather than gathered in one file:
 | `drift.yml` | this repository's reusables or shared files differ from the sibling channels |
 | `roster-releases.yml` | a product of the publish roster has no usable release (advisory, only on pull requests that change the roster) |
 | `mutation.yml` | a guard the suite would no longer notice, broken on purpose (the catalogue is `tests/mutation/catalog.txt` and the files of `tests/mutation/catalog.d/`): every catalogued guard once a week, and on a pull request the ones it can affect (its `gate` job tells a sweep that was not needed from one that did not run) |
+| `scheduled-retry.yml` | a failed scheduled run starts again once and opens an issue when the second attempt fails too; a publication is not started again, and its first failure opens the issue |
+
+A new scheduled workflow is added to the lists in `scheduled-retry.yml` (its name and its file) as well as to the freshness watchers.
 
 Every reusable this repository calls lives in `.github/workflows/reusable-*.yml`
 as a copy kept identical in logic to the

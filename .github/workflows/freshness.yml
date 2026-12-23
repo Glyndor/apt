@@ -270,6 +270,19 @@ jobs:
       max-age-days: 2
       count-any-conclusion: true
 
+  # More than one pass a day, so a day without a successful run is a stopped schedule; in hours, because
+  # a limit in days tolerates dozens of missed runs of a schedule that fires more than once a day.
+  freshness-retry:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.schedule != 'false' }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/reusable-schedule-freshness.yml
+    with:
+      workflow: scheduled-retry.yml
+      max-age-hours: 24
+
   # drift.yml compares this repository's reusables against the two sibling
   # channels, and it runs on a schedule and a manual button only, on purpose:
   # its own header explains that pull_request would deadlock three
