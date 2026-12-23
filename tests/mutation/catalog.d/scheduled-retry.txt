@@ -5,7 +5,7 @@ retry-reread	scripts/monitoring/retry-scheduled.sh	[ "$attempt" = 3 ] || sleep "
 retry-confirm	scripts/monitoring/retry-scheduled.sh	--jq .run_attempt)" = 1 ] || return 0	--jq .run_attempt)" != 0 ] || return 0	tests/monitoring/retry-scheduled.test.sh
 retry-stuck	scripts/monitoring/retry-scheduled.sh	-ge $((STUCK_HOURS * 3600)) ] || return 1	-ge 0 ] || return 1	tests/monitoring/retry-scheduled.test.sh
 retry-second-attempt	scripts/monitoring/retry-scheduled.sh	second="$(failure "$list" 2)"	second="$(failure "$list" 9)"	tests/monitoring/retry-scheduled.test.sh
-retry-seen-url	scripts/monitoring/retry-scheduled.sh	grep -qxF -- "$line"; then	grep -qxF -- "none"; then	tests/monitoring/retry-scheduled.test.sh
+retry-seen-url	scripts/monitoring/retry-scheduled.sh	grep -qxF -- "$line" < <(	grep -qxF -- "none" < <(	tests/monitoring/retry-scheduled.test.sh
 retry-reopen	scripts/monitoring/retry-scheduled.sh	[ "$(jq -r .state <<<"$issue")" = open ] ||	true ||	tests/monitoring/retry-scheduled.test.sh
 retry-author	scripts/monitoring/retry-scheduled.sh	select(.user.login == \"$BOT\" and	select(.user.login != \"\" and	tests/monitoring/retry-scheduled.test.sh
 retry-issue-author	scripts/monitoring/retry-scheduled.sh	.title == $t and .user.login == $b	.title == $t and .user.login != ""	tests/monitoring/retry-scheduled.test.sh

@@ -212,6 +212,16 @@ comment busy "$BOT" $NEWS "${MARK}4 -->"
 go busy a.yml:rerun
 check "the bot wrote in the last day: reopened, no comment" "1 0" "$(count busy 'issue reopen 7') $(count busy 'issue comment')"
 
+# A history long enough that `cut` is still writing when `grep` has matched the first line. A
+# pipeline into `grep -q` under pipefail then fails with SIGPIPE and the run is written again.
+second bigcomments
+issue bigcomments open "$BOT" $OLD 1
+jq -n --arg a "$BOT" --arg c "$OLD" --arg m "$MARK" \
+	'[range(0; 20000) | {user: {login: $a}, created_at: $c, updated_at: $c, body: (if . == 0 then $m + "5 -->" else $m + "r\(.) -->" end)}]' \
+	>"$WORK/bigcomments/comments.7.json"
+go bigcomments a.yml:rerun
+check "a long history whose first line matches is still already reported" "0" "$(did bigcomments)"
+
 second foreign
 issue foreign open outsider $OLD 5
 go foreign a.yml:rerun
