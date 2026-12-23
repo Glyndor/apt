@@ -367,6 +367,36 @@ expect "a keyring input carrying a secret key is refused" [ "$rc" -ne 0 ]
 expect "and the error names the secret key" grep -q 'SECRET key' <<<"$out"
 expect "and no package was written" test ! -e "$WORK/v-secret-key-out/glyndor-archive-keyring.deb"
 
+# The same refusal when gpg is still writing its listing as the grep matches.
+# The stub prints a public record, a secret record, then 20,000 more lines, so
+# the grep that stops at the secret record leaves gpg writing into a closed
+# pipe. Under pipefail the old pipeline reported that as "no secret key" and
+# packaged the key; the refusal must hold whatever the timing. Everything but
+# --show-keys goes to the real gpg, so the dearmor step is the real one.
+long="$WORK/long"; rm -rf "$long"; cp -r "$REPO" "$long"
+stub_dir="$WORK/gpg-stub"; mkdir -p "$stub_dir"
+real_gpg="$(command -v gpg)"
+cat > "$stub_dir/gpg" <<EOF
+#!/usr/bin/env bash
+case " \$* " in
+	*" --show-keys "*)
+		printf '%s\n' 'pub:-:255:22:0000000000000001:1700000000:::::::::::ed25519:::0:'
+		printf '%s\n' 'sec:-:255:22:0000000000000001:1700000000:::::::::::ed25519:::0:'
+		for i in \$(seq 1 20000); do
+			printf '%s\n' 'uid:-::::1700000000::0000000000000000000000000000000000000000::filler <filler@example.invalid>::::::::::0:'
+		done
+		;;
+	*) exec "$real_gpg" "\$@" ;;
+esac
+EOF
+chmod +x "$stub_dir/gpg"
+mkdir -p "$WORK/long-out"
+rc=0
+out="$(PATH="$stub_dir:$PATH" "$long/scripts/build/build-keyring.sh" "$WORK/long-out" 2>&1)" || rc=$?
+expect "a keyring whose listing outlasts the grep that finds its secret key is refused" [ "$rc" -ne 0 ]
+expect "and the error names the secret key, not a closed pipe" grep -q 'SECRET key' <<<"$out"
+expect "and no package was written for it" test ! -e "$WORK/long-out/glyndor-archive-keyring.deb"
+
 # The version has to grow with the commits whatever zone their author is in.
 # 01:00 at +0200 is 23:00 UTC the day before; 00:30 at +0000 is later.
 tz="$WORK/tz"; rm -rf "$tz"; cp -r "$REPO" "$tz"

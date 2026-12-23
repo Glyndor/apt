@@ -364,7 +364,7 @@ verify_set() {
 	# not make it check less.
 	if [ -n "$save_dir" ]; then
 		local shadowed
-		shadowed="$(awk '{ print $3 }' "$entries_file" | tr '/' '_' | LC_ALL=C sort | uniq -d | head -n 1)"
+		shadowed="$(awk '{ print $3 }' "$entries_file" | tr '/' '_' | LC_ALL=C sort | uniq -d | sed -n '1p')"
 		if [ -n "$shadowed" ]; then
 			echo "::error::two signed $label paths map to the same saved name ($shadowed); one would shadow the other" >&2
 			exit 1
