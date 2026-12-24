@@ -52,8 +52,8 @@ jobs:
           for sha in $shas; do
             author="$(git show -s --format='%an <%ae>' "$sha")"
             # A real trailer: a name and an address, not an empty "Signed-off-by:".
-            if ! git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" \
-              | grep -qE '^.+ <[^<>@ ]+@[^<>@ ]+>$'; then
+            trailers="$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$sha")"
+            if ! grep -qE '^.+ <[^<>@ ]+@[^<>@ ]+>$' <<<"$trailers"; then
               echo "::error::commit $sha ($author) is missing a Signed-off-by trailer"
               missing=1
             fi

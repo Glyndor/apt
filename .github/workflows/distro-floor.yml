@@ -143,7 +143,7 @@ jobs:
           PRODUCT: ${{ matrix.product }}
         run: |
           set -euo pipefail
-          deb="$(find "$RUNNER_TEMP/previous" -maxdepth 1 -name "${PRODUCT}_*_amd64.deb" | head -n 1)"
+          deb="$(find "$RUNNER_TEMP/previous" -maxdepth 1 -name "${PRODUCT}_*_amd64.deb" -print -quit)"
           [ -n "$deb" ] || { echo "::error::no package of the release before was fetched"; exit 1; }
           docker run --rm --pull=always \
             -v "$PWD/scripts/verify/upgrade-floor.sh:/upgrade-floor.sh:ro" \
