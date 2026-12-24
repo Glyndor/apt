@@ -69,7 +69,7 @@ list=$(mktemp)
 git ls-files -z '*.sh' '*.bash' > "$list"
 git ls-files -z | while IFS= read -r -d '' f; do
   case "${f##*/}" in *.*) continue ;; esac
-  if [ -f "$f" ] && head -n1 "$f" | grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)'; then printf '%s\0' "$f"; fi
+  if [ -f "$f" ]; then first_line="$(head -n1 "$f" || true)"; if grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)' <<<"$first_line"; then printf '%s\0' "$f"; fi; fi
 done >> "$list"
 xargs -0 -r shellcheck --severity=style < "$list" || fail=1
 rm -f "$list"

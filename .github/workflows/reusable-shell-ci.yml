@@ -120,7 +120,8 @@ jobs:
           # running it against them anyway produces false reds rather than
           # real findings.
           while IFS= read -r -d '' f; do
-            if head -n1 "$f" | grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)'; then
+            first_line="$(head -n1 "$f" || true)"
+            if grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)' <<<"$first_line"; then
               printf '%s\0' "$f" >> "$list"
             fi
           done < <(find . -type f ! -name '*.*' -not -path './.git/*' -print0)
