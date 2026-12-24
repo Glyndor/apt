@@ -92,7 +92,7 @@ run_step() { # $1=BASE value
 out="$(run_step "")"; rc=$?
 check "an empty base ref fails rather than passing by default" "1" "$rc"
 check "and says the reusable needs a pull_request trigger" "1" \
-	"$(printf '%s' "$out" | grep -q 'pull_request-triggered' && echo 1 || echo 0)"
+	"$(grep -q 'pull_request-triggered' <<<"$out" && echo 1 || echo 0)"
 
 # --- a branch identical to its base --------------------------------------
 
@@ -100,7 +100,7 @@ git -C "$repo" checkout -q -b empty origin/main
 out="$(run_step main)"; rc=$?
 check "a branch with no changes against its base fails" "1" "$rc"
 check "and names the base it compared against" "1" \
-	"$(printf '%s' "$out" | grep -q 'empty diff against main' && echo 1 || echo 0)"
+	"$(grep -q 'empty diff against main' <<<"$out" && echo 1 || echo 0)"
 
 # --- a branch that changes something -------------------------------------
 

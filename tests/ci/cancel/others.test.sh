@@ -333,7 +333,7 @@ PY
 missing_workflows() { # <the names, one per line>
 	printf '%s\n' "$1" | while IFS= read -r name; do
 		[ -n "$name" ] || continue
-		if ! printf '%s\n' "$workflow_names" | grep -Fxq -- "$name"; then
+		if ! grep -Fxq -- "$name" <<<"$workflow_names"; then
 			echo "the workflow $name is not one of this repository"
 		fi
 	done

@@ -87,9 +87,9 @@ sandbox "$WORK/a" "scripts/huge.sh:600"
 out="$(run_step "$WORK/a" "$SH_EXTS")"; rc=$?
 check "a 600-line shell script fails the hard limit" "1" "$rc"
 check "and the error names the file" "1" \
-	"$(printf '%s' "$out" | grep -q 'scripts/huge.sh' && echo 1 || echo 0)"
+	"$(grep -q 'scripts/huge.sh' <<<"$out" && echo 1 || echo 0)"
 check "and gives the count it measured" "1" \
-	"$(printf '%s' "$out" | grep -q '600 code lines' && echo 1 || echo 0)"
+	"$(grep -q '600 code lines' <<<"$out" && echo 1 || echo 0)"
 
 # --- comments and blanks are not code ------------------------------------
 
@@ -115,7 +115,7 @@ git -C "$WORK/f" add -A && git -C "$WORK/f" commit -qm cases
 out="$(run_step "$WORK/f" "$SH_EXTS")"; rc=$?
 check "522 lines of case patterns in a shell script fail the hard limit" "1" "$rc"
 check "and the count includes the patterns" "1" \
-	"$(printf '%s' "$out" | grep -q '522 code lines' && echo 1 || echo 0)"
+	"$(grep -q '522 code lines' <<<"$out" && echo 1 || echo 0)"
 
 sandbox "$WORK/g"
 mkdir -p "$WORK/g/src"
@@ -136,12 +136,12 @@ sandbox "$WORK/c" ".github/workflows/huge.yml:600"
 out="$(run_step "$WORK/c" "$SH_EXTS")"; rc=$?
 check "a 600-line workflow passes when yml is not in the extension list" "0" "$rc"
 check "and says everything is within the limit, indistinguishably from a real pass" "1" \
-	"$(printf '%s' "$out" | grep -q 'within the' && echo 1 || echo 0)"
+	"$(grep -q 'within the' <<<"$out" && echo 1 || echo 0)"
 
 out="$(run_step "$WORK/c" "$YML_EXTS")"; rc=$?
 check "the same file fails once yml is in the list" "1" "$rc"
 check "and the error names the workflow" "1" \
-	"$(printf '%s' "$out" | grep -q '.github/workflows/huge.yml' && echo 1 || echo 0)"
+	"$(grep -q '.github/workflows/huge.yml' <<<"$out" && echo 1 || echo 0)"
 
 # --- a list or a map is counted, and its comments are not ------------------
 #
@@ -156,7 +156,7 @@ check "a 600-line map passes while txt is not in the extension list" "0" "$rc"
 out="$(run_step "$WORK/h" "$TXT_EXTS")"; rc=$?
 check "the same map fails once txt is in the list" "1" "$rc"
 check "and the error names it with the count it measured" "1" \
-	"$(printf '%s' "$out" | grep -q 'scripts/quality/scope/map.txt has 600 code lines' && echo 1 || echo 0)"
+	"$(grep -q 'scripts/quality/scope/map.txt has 600 code lines' <<<"$out" && echo 1 || echo 0)"
 
 sandbox "$WORK/i"
 mkdir -p "$WORK/i/scripts"
@@ -170,7 +170,7 @@ check "and raises no warning, because the comments are not counted" "0" \
 # The caller is what puts the extension in the list, so a caller that loses it
 # leaves the map unmeasured again without any case above turning red.
 caller_exts="$(sed -n 's/^ *extensions: "\(.*\)"$/\1/p' "$HERE/.github/workflows/line-limit.yml")"
-check "the caller opens .txt files" "1" "$(printf ' %s ' "$caller_exts" | grep -q ' txt ' && echo 1 || echo 0)"
+check "the caller opens .txt files" "1" "$(grep -q ' txt ' <<<" $caller_exts " && echo 1 || echo 0)"
 
 # --- the list is words, and only words ---------------------------------------
 #
@@ -185,7 +185,7 @@ for bad in 'sh|.*' '.*' 'sh|yml' 'sh(' '[a-z]' 'sh*' 'sh.'; do
 	out="$(run_step "$WORK/j" "$bad")"; rc=$?
 	check "the extension list '$bad' is refused" "1" "$rc"
 	check "and it is refused for its shape, naming the extension" "1" \
-		"$(printf '%s' "$out" | grep -q 'is not made of letters and digits only' && echo 1 || echo 0)"
+		"$(grep -q 'is not made of letters and digits only' <<<"$out" && echo 1 || echo 0)"
 	check "and no file is measured for it" "0" \
 		"$(printf '%s' "$out" | grep -c '600 code lines')"
 done
@@ -194,7 +194,7 @@ for empty in '' '   '; do
 	out="$(run_step "$WORK/j" "$empty")"; rc=$?
 	check "an extension list with no word ('$empty') is refused" "1" "$rc"
 	check "and it is refused for naming nothing to measure" "1" \
-		"$(printf '%s' "$out" | grep -q 'names no extension' && echo 1 || echo 0)"
+		"$(grep -q 'names no extension' <<<"$out" && echo 1 || echo 0)"
 done
 
 out="$(run_step "$WORK/j" "$SH_EXTS")"; rc=$?
@@ -205,7 +205,7 @@ out="$(run_step "$WORK/j" "rs	go
   sh   yml")"; rc=$?
 check "words split by a tab, a new line and repeated spaces are measured too" "1" "$rc"
 check "and the 600-line script is the one reported" "1" \
-	"$(printf '%s' "$out" | grep -q 'scripts/huge.sh has 600 code lines' && echo 1 || echo 0)"
+	"$(grep -q 'scripts/huge.sh has 600 code lines' <<<"$out" && echo 1 || echo 0)"
 
 # --- vendored and minified files are skipped by design -------------------
 

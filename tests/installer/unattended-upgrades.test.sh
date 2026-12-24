@@ -109,7 +109,7 @@ run_case() {
 	( cd "$s" && PATH="$s/bin:$PATH" sh block.sh 2>&1 )
 }
 
-says() { printf '%s' "$1" | grep -q "$2" && echo 1 || echo 0; }
+says() { grep -q "$2" <<<"$1" && echo 1 || echo 0; }
 
 NOBL='APT::Periodic::Unattended-Upgrade "0";'
 

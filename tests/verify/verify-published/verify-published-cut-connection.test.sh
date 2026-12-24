@@ -128,7 +128,7 @@ check() { # <description> <expected> <actual>
 		echo "FAIL - $1 (expected '$2', got '$3')"; printf '%s\n' "$out" | sed 's/^/       /'; fail=$((fail + 1))
 	fi
 }
-said() { if printf '%s\n' "$out" | grep -qF -- "$1"; then echo 1; else echo 0; fi; }
+said() { if grep -qF -- "$1" <<<"$out"; then echo 1; else echo 0; fi; }
 
 faults
 rc=0; read_back 3 0 60 || rc=$?

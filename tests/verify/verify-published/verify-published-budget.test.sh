@@ -117,7 +117,7 @@ else
 	echo "FAIL - a spent budget still started every transfer ($zero_fetches against $roomy_fetches)"
 	fail=$((fail + 1))
 fi
-if printf '%s' "$zero_out" | grep -q 'budget ran out'; then
+if grep -q 'budget ran out' <<<"$zero_out"; then
 	echo "ok   - and it names the budget"
 	pass=$((pass + 1))
 else
@@ -151,7 +151,7 @@ else
 	printf '%s\n' "$long_out" | sed 's/^/       /'
 	fail=$((fail + 1))
 fi
-if printf '%s' "$long_out" | grep -q 'budget ran out'; then
+if grep -q 'budget ran out' <<<"$long_out"; then
 	echo "ok   - and the run names the budget it ran out of"
 	pass=$((pass + 1))
 else
@@ -164,7 +164,7 @@ fi
 build_archive
 sed -i 's/Architecture: arm64/Architecture: ar_64/' "$DIST/main/binary-arm64/Packages"
 fits_out="$(timeout 60 "$VERIFY" "$BASE" "$TRUSTED_ASC" 2 2 600 2>&1 || true)"
-if printf '%s' "$fits_out" | grep -q 're-reading in 2s'; then
+if grep -q 're-reading in 2s' <<<"$fits_out"; then
 	echo "ok   - and a delay that fits is waited in full"
 	pass=$((pass + 1))
 else

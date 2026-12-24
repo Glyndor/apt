@@ -95,7 +95,7 @@ check "the token is absent from curl's argv" "0" \
 check "curl reads the credential from a header file" "yes" \
 	"$(grep -q '^@' "$ARGV_LOG" && echo yes || echo no)"
 check "the header file is the one passed to -H" "yes" \
-	"$(grep -B1 '^@' "$ARGV_LOG" | head -1 | grep -qx -- '-H' && echo yes || echo no)"
+	"$(grep -qx -- '-H' < <(sed -n '1p' < <(grep -B1 '^@' "$ARGV_LOG")) && echo yes || echo no)"
 
 # --- the per-attempt ceiling is validated like the budget ---------------------
 for bad in abc 0; do

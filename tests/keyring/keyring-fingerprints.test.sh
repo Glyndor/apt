@@ -102,7 +102,7 @@ script_fprs="$(grep -oE '^DEFAULT_FPR="[0-9A-F,]+"' "$INSTALLER" \
 # prevent, and reporting it here is what makes a bad keyring loud.
 for fpr in $keyring_fprs; do
 	check "packaged primary '$fpr' is 40 hex characters" "1" \
-		"$([ "${#fpr}" -eq 40 ] && printf '%s' "$fpr" | grep -qxE '[0-9A-F]{40}' && echo 1 || echo 0)"
+		"$([ "${#fpr}" -eq 40 ] && grep -qxE '[0-9A-F]{40}' <<<"$fpr" && echo 1 || echo 0)"
 done
 
 # Direction: set difference in one direction only.
@@ -247,8 +247,7 @@ if [ -z "${GLYNDOR_KEYRING_PROBE:-}" ]; then
 	check "and this file refuses a packaged key the installer was not told to expect" \
 		"1" "$probe_rc"
 	check "and it fails on the acceptance check, not somewhere else" "1" \
-		"$(printf '%s' "$probe_out" \
-			| grep -qF "FAIL  every primary fingerprint in the packaged keyring is one the installer accepts" \
+		"$(grep -qF "FAIL  every primary fingerprint in the packaged keyring is one the installer accepts" <<<"$probe_out" \
 			&& echo 1 || echo 0)"
 
 	rm -rf "$probe"

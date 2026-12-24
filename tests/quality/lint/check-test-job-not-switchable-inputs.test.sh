@@ -42,7 +42,7 @@ check() { # <description> <expected> <actual>
 	fi
 }
 
-said() { printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0; }
+said() { grep -q -- "$2" <<<"$1" && echo 1 || echo 0; }
 
 # The rule reads BASE_SHA when it is set; a case that is not about it must not
 # inherit one from the environment it runs in.
@@ -333,7 +333,7 @@ shell_caller() { # $1=dir $2=the value of skip-suite-paths, written as YAML
 		[ -z "$2" ] || printf '      skip-suite-paths: %s\n' "$2"
 	} > "$1/.github/workflows/tests.yml"
 }
-said_fixed() { printf '%s' "$1" | grep -q -F -- "$2" && echo 1 || echo 0; }
+said_fixed() { grep -q -F -- "$2" <<<"$1" && echo 1 || echo 0; }
 skip() { # $1=what $2=expected status $3=YAML value; the tree of the last base_shell
 	shell_caller "$G" "$3"
 	out="$(run_base "$G" "$BASE")"; rc=$?

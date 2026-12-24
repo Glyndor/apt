@@ -91,7 +91,7 @@ printf '#!/bin/sh\nrm -rf $UNQUOTED/*\n' > "$d/bad.sh"
 out="$(run_both "$d")"; rc=$?
 check "a violation in a .sh fails" "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)"
 check "and names the rule" "1" \
-	"$(printf '%s' "$out" | grep -q 'SC2115' && echo 1 || echo 0)"
+	"$(grep -q 'SC2115' <<<"$out" && echo 1 || echo 0)"
 
 # --- an extensionless script is found by its shebang ---------------------
 #
@@ -160,24 +160,24 @@ d="$(xrepo 100644)"
 out="$(run_exec "$d")"; rc=$?
 check "a script invoked as ./path and tracked at 100644 fails" "1" "$rc"
 check "and it is refused for the mode, with the fix" "1" \
-	"$(printf '%s' "$out" | grep -q 'git update-index --chmod=+x scripts/x.sh' && echo 1 || echo 0)"
+	"$(grep -q 'git update-index --chmod=+x scripts/x.sh' <<<"$out" && echo 1 || echo 0)"
 
 d="$(xrepo 100755)"
 out="$(run_exec "$d")"; rc=$?
 check "the same script tracked at 100755 passes" "0" "$rc"
 check "and was actually checked, not skipped" "1" \
-	"$(printf '%s' "$out" | grep -q 'Every script invoked by path is executable' && echo 1 || echo 0)"
+	"$(grep -q 'Every script invoked by path is executable' <<<"$out" && echo 1 || echo 0)"
 
 d="$(xrepo 100755)"; git -C "$d" rm -q --cached scripts/x.sh; git -C "$d" commit -qm untrack
 out="$(run_exec "$d")"; rc=$?
 check "an untracked script is noted and skipped rather than failed" "0" "$rc"
-check "and the note says so" "1" "$(printf '%s' "$out" | grep -q 'is not tracked; skipping' && echo 1 || echo 0)"
+check "and the note says so" "1" "$(grep -q 'is not tracked; skipping' <<<"$out" && echo 1 || echo 0)"
 
 d="$(xrepo 100644)"; printf 'jobs:\n  t:\n    steps:\n      - run: bash scripts/x.sh\n' > "$d/.github/workflows/w.yml"
 out="$(run_exec "$d")"; rc=$?
 check "a script invoked through an interpreter is not held to the rule" "0" "$rc"
 check "and the step says there was nothing to check" "1" \
-	"$(printf '%s' "$out" | grep -q 'nothing to check' && echo 1 || echo 0)"
+	"$(grep -q 'nothing to check' <<<"$out" && echo 1 || echo 0)"
 
 # ===========================================================================
 # Run tests

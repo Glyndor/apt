@@ -219,7 +219,7 @@ printf '%s\n' "$(ago 1)" > "$WORK/recent.resp"
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/recent.resp")"; rc=$?
 check "a 1-day-old Dependabot PR passes" "0" "$rc"
 check "and the success line reports the computed age" "1" \
-	"$(printf '%s' "$out" | grep -q '(1d ago)' && echo 1 || echo 0)"
+	"$(grep -q '(1d ago)' <<<"$out" && echo 1 || echo 0)"
 check "and it asked for the first page only" "1" \
 	"$(grep -cz 'page=1' "$WORK/gh.log" | tr -d ' ')"
 check "and stopped after one call (paging stops at the first hit)" "1" \
@@ -231,9 +231,9 @@ printf '%s\n' "$(ago 11)" > "$WORK/old.resp"
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/old.resp")"; rc=$?
 check "an 11-day-old PR fails the 10-day limit" "1" "$rc"
 check "and the error names the age it measured (11 days)" "1" \
-	"$(printf '%s' "$out" | grep -q '11 days ago' && echo 1 || echo 0)"
+	"$(grep -q '11 days ago' <<<"$out" && echo 1 || echo 0)"
 check "and names the limit in the same line" "1" \
-	"$(printf '%s' "$out" | grep -q 'over the 10-day limit' && echo 1 || echo 0)"
+	"$(grep -q 'over the 10-day limit' <<<"$out" && echo 1 || echo 0)"
 check "and is not the empty-result error" "0" \
 	"$(printf '%s' "$out" | grep -c 'No Dependabot pull request')"
 
@@ -243,9 +243,9 @@ printf '\n\n\n' > "$WORK/empty.resp"
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/empty.resp")"; rc=$?
 check "no Dependabot PR on any page fails" "1" "$rc"
 check "and the error says 'No Dependabot pull request'" "1" \
-	"$(printf '%s' "$out" | grep -q 'No Dependabot pull request' && echo 1 || echo 0)"
+	"$(grep -q 'No Dependabot pull request' <<<"$out" && echo 1 || echo 0)"
 check "and names how many pull requests it looked through (300 = 3 * 100)" "1" \
-	"$(printf '%s' "$out" | grep -q 'in the newest 300' && echo 1 || echo 0)"
+	"$(grep -q 'in the newest 300' <<<"$out" && echo 1 || echo 0)"
 check "and is not the too-old error" "0" \
 	"$(printf '%s' "$out" | grep -c 'over the 10-day limit')"
 check "and paged through all three pages" "3" "$(call_count | tr -d ' ')"
@@ -306,15 +306,15 @@ upstream actions/cache v6.0.0 v6.1.0
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/old.resp" "$WORK/wf-current")"; rc=$?
 check "over the limit with every pin at its newest tag passes" "0" "$rc"
 check "and says the silence has nothing to say, with the pin count" "1" \
-	"$(printf '%s' "$out" | grep -q 'every one of the 2 pinned action(s) is at its newest upstream tag' && echo 1 || echo 0)"
+	"$(grep -q 'every one of the 2 pinned action(s) is at its newest upstream tag' <<<"$out" && echo 1 || echo 0)"
 check "and it asked upstream about both pins" "2" "$(git_calls | tr -d ' ')"
 
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/old.resp")"; rc=$?
 check "over the limit with a pin behind fails" "1" "$rc"
 check "and names the pin and the tag upstream has" "1" \
-	"$(printf '%s' "$out" | grep -q 'actions/checkout pinned as v7.0.0, upstream has v7.0.1' && echo 1 || echo 0)"
+	"$(grep -q 'actions/checkout pinned as v7.0.0, upstream has v7.0.1' <<<"$out" && echo 1 || echo 0)"
 check "and says it is not because there was nothing to bump" "1" \
-	"$(printf '%s' "$out" | grep -q 'not because there was nothing to bump' && echo 1 || echo 0)"
+	"$(grep -q 'not because there was nothing to bump' <<<"$out" && echo 1 || echo 0)"
 
 # A newer tag that is not the exact-semver shape (a major alias, a pre-release)
 # must not count as "upstream has more": the step compares exact versions only.
@@ -329,14 +329,14 @@ upstream actions/checkout v7.0.1
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/old.resp" "$WORK/wf-unreadable")"; rc=$?
 check "an upstream that cannot be read fails rather than passing as current" "1" "$rc"
 check "and names the pin it could not read" "1" \
-	"$(printf '%s' "$out" | grep -q 'example/vanished pinned as v1.0.0: could not read upstream tags' && echo 1 || echo 0)"
+	"$(grep -q 'example/vanished pinned as v1.0.0: could not read upstream tags' <<<"$out" && echo 1 || echo 0)"
 
 # A pin whose comment is not an exact version cannot be compared, so it fails.
 fixture "$WORK/wf-vague" "actions/checkout v7"
 rc=0; out="$(run_step "$MAX_AGE_DAYS" "$WORK/old.resp" "$WORK/wf-vague")" || rc=$?
 check "a pin commented with a major alias fails as unreadable" "1" "$rc"
 check "and says the version is not exact" "1" \
-	"$(printf '%s' "$out" | grep -q 'not an exact version' && echo 1 || echo 0)"
+	"$(grep -q 'not an exact version' <<<"$out" && echo 1 || echo 0)"
 
 # Within the limit nothing upstream is asked at all: the comparison is the
 # tie-breaker for silence, not a second gate.
@@ -358,7 +358,7 @@ printf '%s\n' "$(ago 20)" > "$WORK/old20.resp"
 out="$(run_step "$MAX_AGE_DAYS" "$WORK/old20.resp" "$WORK/wf-unannotated")"; rc=$?
 check "an unannotated pin is not counted as current" "1" "$rc"
 check "and names the pin it could not read" "1" \
-	"$(printf '%s' "$out" | grep -q 'example/unannotated pinned without a version comment: cannot tell whether it is behind' && echo 1 || echo 0)"
+	"$(grep -q 'example/unannotated pinned without a version comment: cannot tell whether it is behind' <<<"$out" && echo 1 || echo 0)"
 check "and upstream was asked for the annotated pin only" "1" \
 	"$(git_calls | tr -d ' ')"
 
@@ -402,23 +402,23 @@ pip_fixture "$WORK/pip-current"
 out="$(pip_run "$WORK/pip-current" "$WORK/old.resp")"; rc=$?
 check "over the limit with the actions and the pip pins current passes" "0" "$rc"
 check "and says the pip pins are current too, with their count" "1" \
-	"$(printf '%s' "$out" | grep -q 'and so is every one of the 2 pinned pip requirement(s) at its newest PyPI release' && echo 1 || echo 0)"
+	"$(grep -q 'and so is every one of the 2 pinned pip requirement(s) at its newest PyPI release' <<<"$out" && echo 1 || echo 0)"
 check "and it asked PyPI about both packages, and not about the unpinned one" "2" "$(pypi_calls | tr -d ' ')"
 
 pypi cryptography 50.1.0
 out="$(pip_run "$WORK/pip-current" "$WORK/old.resp")"; rc=$?
 check "over the limit with a pip pin behind fails although every action is current" "1" "$rc"
 check "and names the package, its pin and the release PyPI has" "1" \
-	"$(printf '%s' "$out" | grep -q 'pip: cryptography pinned as 50.0.2, PyPI has 50.1.0' && echo 1 || echo 0)"
+	"$(grep -q 'pip: cryptography pinned as 50.0.2, PyPI has 50.1.0' <<<"$out" && echo 1 || echo 0)"
 check "and says it is not because there was nothing to bump" "1" \
-	"$(printf '%s' "$out" | grep -q 'not because there was nothing to bump' && echo 1 || echo 0)"
+	"$(grep -q 'not because there was nothing to bump' <<<"$out" && echo 1 || echo 0)"
 check "and does not name the pin that is current" "0" "$(printf '%s' "$out" | grep -c 'pip: cffi')"
 
 pypi cryptography 50.0.2; rm -f "$WORK/pypi/cffi.json"
 out="$(pip_run "$WORK/pip-current" "$WORK/old.resp")"; rc=$?
 check "a package PyPI cannot answer for fails rather than passing as current" "1" "$rc"
 check "and names it" "1" \
-	"$(printf '%s' "$out" | grep -q 'pip: cffi pinned as 2.1.1: could not read the newest release from PyPI' && echo 1 || echo 0)"
+	"$(grep -q 'pip: cffi pinned as 2.1.1: could not read the newest release from PyPI' <<<"$out" && echo 1 || echo 0)"
 pypi cffi 2.1.1
 printf 'not json at all\n' > "$WORK/pypi/cffi.json"
 rc=0; pip_run "$WORK/pip-current" "$WORK/old.resp" >/dev/null || rc=$?
@@ -433,7 +433,7 @@ mkdir -p "$WORK/pip-empty/scripts/nothing"
 out="$(pip_run "$WORK/pip-empty" "$WORK/old.resp")"; rc=$?
 check "a pip entry whose directory holds no pin fails" "1" "$rc"
 check "and names the directory" "1" \
-	"$(printf '%s' "$out" | grep -q 'pip: dependabot.yml hands /scripts/nothing to the pip ecosystem but no pinned requirement was found there' && echo 1 || echo 0)"
+	"$(grep -q 'pip: dependabot.yml hands /scripts/nothing to the pip ecosystem but no pinned requirement was found there' <<<"$out" && echo 1 || echo 0)"
 
 pip_fixture "$WORK/pip-none"
 printf 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directory: "/"\n' > "$WORK/pip-none/.github/dependabot.yml"

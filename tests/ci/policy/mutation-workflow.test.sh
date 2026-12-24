@@ -173,8 +173,8 @@ sweep_failures() { # <status> <output> -> how many failures to count
 	bad="$(printf '%s\n' "$out" | grep -c '^FAIL')"
 	if [ "$bad" -eq 0 ]; then
 		[ "$status" -eq 0 ] || bad=1
-		printf '%s\n' "$out" | grep -q '^ok    the live sweep is split' || bad=1
-		printf '%s\n' "$out" | grep -qE '^[0-9]+ passed, [0-9]+ failed$' || bad=1
+		grep -q '^ok    the live sweep is split' <<<"$out" || bad=1
+		grep -qE '^[0-9]+ passed, [0-9]+ failed$' <<<"$out" || bad=1
 	fi
 	printf '%s' "$bad"
 }
@@ -323,7 +323,7 @@ PY
 printf '%s\n' "$sweep" | grep -E '^(ok|FAIL|        )'
 pass=$((pass + $(printf '%s\n' "$sweep" | grep -c '^ok')))
 bad="$(sweep_failures "$rc" "$sweep")"
-if [ "$bad" -gt 0 ] && ! printf '%s\n' "$sweep" | grep -q '^FAIL'; then
+if [ "$bad" -gt 0 ] && ! grep -q '^FAIL' <<<"$sweep"; then
 	echo "FAIL  the check of the sweep did not finish: status $rc, and it did not print what a finished one prints"
 fi
 fail=$((fail + bad))

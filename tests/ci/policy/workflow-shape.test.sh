@@ -297,7 +297,7 @@ check "A.1: a renamed caller job id is reported for the first half" \
 check "A.1: and for the second half too" \
 	"1" "$(printf '%s\n' "$shape" | grep -c '^shell / shellcheck:' || true)"
 check "A.1: and the message names the missing caller id" \
-	"1" "$(printf '%s' "$shape" | grep -q "job id 'shell'" && echo 1 || echo 0)"
+	"1" "$(grep -q "job id 'shell'" <<<"$shape" && echo 1 || echo 0)"
 rm -f "$plant/.github/workflows/tests.yml.bak"
 
 # --- A.1b: a renamed job that is its own check -----------------------------
@@ -341,7 +341,7 @@ check "A.2: a renamed inner job name is reported for that half only" \
 check "A.2: and the unaffected half still passes" \
 	"0" "$(printf '%s\n' "$shape" | grep -c '^shell / shellcheck:' || true)"
 check "A.2: and the message names the missing inner name" \
-	"1" "$(printf '%s' "$shape" | grep -q "named 'test'" && echo 1 || echo 0)"
+	"1" "$(grep -q "named 'test'" <<<"$shape" && echo 1 || echo 0)"
 
 # Restore the reusable for the next plant.
 cp "$plant/.github/workflows/reusable-shell-ci.yml.bak" "$plant/.github/workflows/reusable-shell-ci.yml"
@@ -374,11 +374,11 @@ check "B.1: the plant added pull_request to drift.yml" \
 	"1" "$(plant_changed "$plant/.github/workflows/drift.yml" "$plant/.github/workflows/drift.yml.bak")"
 msg="$(trigger_violations "$plant/.github/workflows")"
 check "B.1: drift.yml with a pull_request trigger is reported" \
-	"1" "$(printf '%s' "$msg" | grep -q 'pull_request' && echo 1 || echo 0)"
+	"1" "$(grep -q 'pull_request' <<<"$msg" && echo 1 || echo 0)"
 check "B.1: and the message names the deadlock" \
-	"1" "$(printf '%s' "$msg" | grep -q 'deadlock' && echo 1 || echo 0)"
+	"1" "$(grep -q 'deadlock' <<<"$msg" && echo 1 || echo 0)"
 check "B.1: and the CDN staleness" \
-	"1" "$(printf '%s' "$msg" | grep -q 'CDN' && echo 1 || echo 0)"
+	"1" "$(grep -q 'CDN' <<<"$msg" && echo 1 || echo 0)"
 
 # Restore drift.yml for the next plant.
 cp "$plant/.github/workflows/drift.yml.bak" "$plant/.github/workflows/drift.yml"
@@ -412,9 +412,9 @@ check "B.2: the plant added push: main to drift.yml" \
 	"1" "$(plant_changed "$plant/.github/workflows/drift.yml" "$plant/.github/workflows/drift.yml.bak")"
 msg="$(trigger_violations "$plant/.github/workflows")"
 check "B.2: drift.yml with a push: main trigger is reported" \
-	"1" "$(printf '%s' "$msg" | grep -qE 'push(:|\b)' && echo 1 || echo 0)"
+	"1" "$(grep -qE 'push(:|\b)' <<<"$msg" && echo 1 || echo 0)"
 check "B.2: and again names both reasons in the same message" \
-	"1" "$(printf '%s' "$msg" | grep -q 'deadlock' && printf '%s' "$msg" | grep -q 'CDN' && echo 1 || echo 0)"
+	"1" "$(grep -q 'deadlock' <<<"$msg" && grep -q 'CDN' <<<"$msg" && echo 1 || echo 0)"
 rm -f "$plant/.github/workflows/drift.yml.bak"
 
 # --- an empty workflows tree is reported as missing, not as a pass ---------

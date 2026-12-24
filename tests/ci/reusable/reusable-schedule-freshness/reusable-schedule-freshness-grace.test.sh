@@ -37,7 +37,7 @@ check() { # <description> <expected> <actual>
 		fail=$((fail + 1))
 	fi
 }
-said() { printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0; }
+said() { grep -q -- "$2" <<<"$1" && echo 1 || echo 0; }
 
 python3 -I - "$HERE/.github/workflows/reusable-schedule-freshness.yml" > "$WORK/step.sh" <<'PY'
 import sys
