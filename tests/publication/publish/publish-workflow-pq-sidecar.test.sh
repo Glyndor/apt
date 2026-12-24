@@ -100,7 +100,7 @@ run_step() { # $1=step file $2=assets text -> stdout+stderr; the tree is left in
 	printf 'v1.0.0\n' > "$WORK/tag"
 	printf '%s\n' "$2" > "$WORK/assets"
 	: > "$WORK/calls"
-	rm -rf "$WORK/run"; mkdir -p "$WORK/run"
+	rm -rf "${WORK:?}/run"; mkdir -p "$WORK/run"
 	(cd "$WORK/run" && PRODUCTS=podup ARCHITECTURES="amd64 arm64" GH_TOKEN=x PATH="$WORK:$PATH" bash "$1" 2>&1)
 }
 downloads() { grep -c '^call release download' "$WORK/calls" || true; }

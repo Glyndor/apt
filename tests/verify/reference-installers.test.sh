@@ -95,7 +95,7 @@ check "and says so" "1" "$(grep -c 'not usable' "$WORK/log")"
 
 # A copy of the scripts outside any git checkout, as the workflow-step suite makes.
 NOGIT="$WORK/nogit"; mkdir -p "$NOGIT/scripts"
-cp -r "$CLONE/scripts/." "$NOGIT/scripts/"
+cp -R "$CLONE/scripts/." "$NOGIT/scripts/"
 fake_gh "$OLD" 0
 rm -rf "$WORK/out"
 PATH="$WORK/bin:$PATH" bash "$NOGIT/scripts/verify/reference-installers.sh" "$WORK/out" podup >/dev/null 2>&1

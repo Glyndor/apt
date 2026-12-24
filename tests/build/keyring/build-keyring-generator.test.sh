@@ -65,7 +65,7 @@ fixture() { # $1=dir  $2=generator to install
 	mkdir -p "$d/scripts/build" "$d/keyring/upgrade"
 	cp "$2" "$d/scripts/build/build-keyring.sh"
 	chmod 0755 "$d/scripts/build/build-keyring.sh"
-	cp -r "$HERE"/keyring/* "$d/keyring/"
+	cp -R "$HERE"/keyring/* "$d/keyring/"
 	git -C "$d" init -q
 	git -C "$d" add -A
 	git -C "$d" -c user.name=test -c user.email=test@example.invalid \

@@ -103,7 +103,7 @@ whose first line names `sh`, `bash` or `dash`, which is how the scripts under
 `keyring/upgrade/` are reached.
 
 CI lints with the shellcheck release it pins by tag and sha256 in
-`.github/workflows/reusable-shell-ci.yml` (`v0.11.0` today). An older one reports
+`.github/workflows/reusable-shell-ci.yml` (`v0.12.0` today). An older one reports
 `SC2218` on this tree (0.10.0 reports it 35 times on
 `tests/quality/coverage/check-suites-wired.test.sh`), so check yours with
 `shellcheck --version` before believing a red here.

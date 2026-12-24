@@ -32,7 +32,7 @@ check() { # <description> <expected> <actual>
 build() {
 	local repo="$WORK/$1/repo"; mkdir -p "$repo/scripts/build" "$repo/keyring" "$WORK/$1/out"
 	cp "$HERE/scripts/build/build-keyring.sh" "$repo/scripts/build/"
-	cp -r "$HERE"/keyring/* "$repo/keyring/"
+	cp -R "$HERE"/keyring/* "$repo/keyring/"
 	( cd "$repo/keyring" && eval "${2:-:}" )
 	git -C "$repo" init -q; git -C "$repo" add -A
 	git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit -qm fixture

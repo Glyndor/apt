@@ -52,7 +52,7 @@ check() { # <description> <expected> <actual>
 # template cannot leak into the next one.
 run() { # $1=template-contents-file (or "-" for the real template) $2...=products
 	local tpl="$1"; shift
-	rm -rf "$WORK/root" "$WORK/out"
+	rm -rf "${WORK:?}/root" "$WORK/out"
 	mkdir -p "$WORK/root/scripts/build" "$WORK/root/scripts/installer"
 	cp "$BUILD" "$WORK/root/scripts/build/build-installers.sh"
 	if [ "$tpl" = "-" ]; then

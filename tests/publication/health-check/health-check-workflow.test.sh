@@ -257,7 +257,7 @@ check "the installer step was extracted from the workflow" "1" \
 site() {
 	local dir="$1" products="$2"; shift 2
 	rm -rf "$dir"; mkdir -p "$dir/.github/workflows" "$dir/install"
-	cp -r "$HERE/scripts" "$dir/scripts"
+	cp -R "$HERE/scripts" "$dir/scripts"
 	{
 		echo "env:"
 		[ "$products" = "-" ] || echo "  PRODUCTS: \"$products\""
