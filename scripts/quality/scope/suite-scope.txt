@@ -819,3 +819,13 @@ tests/quality/structure/folder-limit.test.sh
 tests/ci/suites/step-script.test.sh
 	tests/fixtures/ci/**
 	tests/ci/suites/step-script.test.sh
+
+tests/ci/dependabot/merge.test.sh
+	scripts/ci/dependabot/merge.sh
+	scripts/ci/dependabot/first-seen.sh
+	tests/ci/dependabot/**
+	.github/workflows/dependabot-merge.yml
+
+tests/ci/dependabot/first-seen.test.sh
+	scripts/ci/dependabot/first-seen.sh
+	tests/ci/dependabot/**

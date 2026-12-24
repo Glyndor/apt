@@ -1,0 +1,73 @@
+# The merge of Dependabot patches and minors. Same format as tests/mutation/catalog.txt.
+merge-major	scripts/ci/dependabot/merge.sh	elif any($types[]; . != "patch" and . != "minor") then "major"	elif false then "major"	tests/ci/dependabot/merge.test.sh
+merge-authors	scripts/ci/dependabot/merge.sh	(all(.commits[]; bot) | not)	(false)	tests/ci/dependabot/merge.test.sh
+merge-clean	scripts/ci/dependabot/merge.sh	CLEAN) ;;	CLEAN | UNSTABLE) ;;	tests/ci/dependabot/merge.test.sh
+merge-head	scripts/ci/dependabot/merge.sh	-f sha="$candidate_sha"	-f sha="x"	tests/ci/dependabot/merge.test.sh
+merge-cross	scripts/ci/dependabot/merge.sh	(.isCrossRepository | not) and .baseRefName == "main") | .number	true and .baseRefName == "main") | .number	tests/ci/dependabot/merge.test.sh
+merge-guard-check	scripts/ci/dependabot/merge.sh	[ -n "$GUARD_JOB" ] || return 0	return 0	tests/ci/dependabot/merge.test.sh
+merge-young	scripts/ci/dependabot/merge.sh	ready) ;;	ready | young) ;;	tests/ci/dependabot/merge.test.sh
+merge-unknown	scripts/ci/dependabot/merge.sh	ready) ;;	ready | unknown) ;;	tests/ci/dependabot/merge.test.sh
+merge-bot-lines	scripts/ci/dependabot/merge.sh	select(.user.login == \"$BOT\" and .updated_at == .created_at) | .body	.body	tests/ci/dependabot/merge.test.sh
+merge-recheck	scripts/ci/dependabot/merge.sh	and .baseRefName == "main"' <<<"$pr"	' <<<"$pr"	tests/ci/dependabot/merge.test.sh
+merge-sob-required	scripts/ci/dependabot/merge.sh	if ! signed "$pr"; then	if false; then	tests/ci/dependabot/merge.test.sh
+merge-sob-paragraph	scripts/ci/dependabot/merge.sh	| split("\n\n") | last // "" 	| . 	tests/ci/dependabot/merge.test.sh
+merge-one-measured	scripts/ci/dependabot/merge.sh	[ -z "$candidate" ] || continue	:	tests/ci/dependabot/merge.test.sh
+merge-deadline	scripts/ci/dependabot/merge.sh	gh() { timeout "${GH_TIMEOUT:-60}" gh "$@"; }	gh() { command gh "$@"; }	tests/ci/dependabot/merge.test.sh
+merge-heal	scripts/ci/dependabot/merge.sh	printf '%s\n' "$commit"	:	tests/ci/dependabot/merge.test.sh
+merge-heal-who	scripts/ci/dependabot/merge.sh	= "$BOT" ] || continue	!= "" ] || continue	tests/ci/dependabot/merge.test.sh
+merge-edited-comment	scripts/ci/dependabot/merge.sh	.updated_at == .created_at) | .body	 true) | .body	tests/ci/dependabot/merge.test.sh
+merge-budget	scripts/ci/dependabot/merge.sh	-ge "$MERGE_BEFORE" ]	-ge 999999999 ]	tests/ci/dependabot/merge.test.sh
+merge-job-start	scripts/ci/dependabot/merge.sh	started="${JOB_STARTED:-$(($(date +%s) - SECONDS))}"	started="$(($(date +%s) - SECONDS))"	tests/ci/dependabot/merge.test.sh
+merge-mark-new	scripts/ci/dependabot/merge.sh	if [ "$verdict" = new ]; then	if false; then	tests/ci/dependabot/merge.test.sh
+seen-window	scripts/ci/dependabot/first-seen.sh	-ge $((MIN_AGE_DAYS * 86400)) ]	-ge 0 ]	tests/ci/dependabot/first-seen.test.sh
+seen-days	scripts/ci/dependabot/first-seen.sh	MIN_AGE_DAYS="${MIN_AGE_DAYS:-7}"	MIN_AGE_DAYS="${MIN_AGE_DAYS:-6}"	tests/ci/dependabot/first-seen.test.sh
+seen-author	scripts/ci/dependabot/first-seen.sh	.user.login == \"$BOT\" and	.user.login != \"\" and	tests/ci/dependabot/first-seen.test.sh
+seen-edited	scripts/ci/dependabot/first-seen.sh	.updated_at == .created_at and 	true and 	tests/ci/dependabot/first-seen.test.sh
+seen-anywhere	scripts/ci/dependabot/first-seen.sh	(.body | startswith(\"$mark\"))	(.body | contains(\"$mark\"))	tests/ci/dependabot/first-seen.test.sh
+seen-comments-error	scripts/ci/dependabot/first-seen.sh	unknown "the comments cannot be read"	echo -n ""	tests/ci/dependabot/first-seen.test.sh
+seen-first-only	scripts/ci/dependabot/first-seen.sh	if [ -z "$seen" ]; then	if false; then	tests/ci/dependabot/first-seen.test.sh
+seen-hold	scripts/ci/dependabot/first-seen.sh	if grep -qxF -- "$dep" <<<"$new"; then	if false; then	tests/ci/dependabot/first-seen.test.sh
+seen-fingerprint	scripts/ci/dependabot/first-seen.sh	print="$(sha256sum <"$work/proposed")"	print="same sum"	tests/ci/dependabot/first-seen.test.sh
+seen-file-line	scripts/ci/dependabot/first-seen.sh	printf 'file\t%s\t%s\t%s\n' "$path" "$old_mode" "$new_mode"	printf 'file\t%s\n' "$old_mode"	tests/ci/dependabot/first-seen.test.sh
+seen-mode	scripts/ci/dependabot/first-seen.sh	printf 'file\t%s\t%s\t%s\n' "$path" "$old_mode" "$new_mode"	printf 'file\t%s\n' "$path"	tests/ci/dependabot/first-seen.test.sh
+seen-added-only	scripts/ci/dependabot/first-seen.sh	cat "$work/patch" >>"$work/proposed"	grep '^+' "$work/patch" >>"$work/proposed" || true	tests/ci/dependabot/first-seen.test.sh
+seen-no-removed	scripts/ci/dependabot/first-seen.sh	cat "$work/patch" >>"$work/proposed"	grep -v '^-' "$work/patch" >>"$work/proposed" || true	tests/ci/dependabot/first-seen.test.sh
+seen-no-context	scripts/ci/dependabot/first-seen.sh	diff -a -U1	diff -a -U0	tests/ci/dependabot/first-seen.test.sh
+seen-hunk-numbers	scripts/ci/dependabot/first-seen.sh	-e 's/^@@ .*/@@/' 	-e '' 	tests/ci/dependabot/first-seen.test.sh
+seen-removed-file	scripts/ci/dependabot/first-seen.sh	[ "$new_mode" != 000000 ] || unknown "$path is removed or renamed"	[ "$new_mode" != 000000 ] || continue	tests/ci/dependabot/first-seen.test.sh
+seen-link	scripts/ci/dependabot/first-seen.sh	*) unknown "$path is not a plain file" ;;	*) ;;	tests/ci/dependabot/first-seen.test.sh
+seen-mode-diff	scripts/ci/dependabot/first-seen.sh	if (mode[$1] != $2 || hash[$1] != $3)	if (hash[$1] != $3)	tests/ci/dependabot/first-seen.test.sh
+seen-no-lines	scripts/ci/dependabot/first-seen.sh	[ "$added" = 1 ] || unknown "it adds no line"	true	tests/ci/dependabot/first-seen.test.sh
+seen-truncated	scripts/ci/dependabot/first-seen.sh	if .truncated then error("truncated") else	if false then . else	tests/ci/dependabot/first-seen.test.sh
+seen-many	scripts/ci/dependabot/first-seen.sh	[ "$(grep -c . "$work/changed")" -le "$MAX_FILES" ] || unknown	true || unknown	tests/ci/dependabot/first-seen.test.sh
+seen-hold-path	scripts/ci/dependabot/first-seen.sh	for prefix in $HOLD_PATHS; do	for prefix in; do	tests/ci/dependabot/first-seen.test.sh
+seen-hold-entry	scripts/ci/dependabot/first-seen.sh	"${prefix%/}" | "$prefix"*)	"$prefix"*)	tests/ci/dependabot/first-seen.test.sh
+seen-hold-gone	scripts/ci/dependabot/first-seen.sh	END { for (p in mode) print p,	END { for (p in none) print p,	tests/ci/dependabot/first-seen.test.sh
+seen-head-tree	scripts/ci/dependabot/first-seen.sh	tree "$head" >"$work/tree.new"	tree "$base" >"$work/tree.new"	tests/ci/dependabot/first-seen.test.sh
+merge-head-again	scripts/ci/dependabot/merge.sh	[ "$(gh api "repos/$REPO/pulls/$candidate" --jq .head.sha)" != "$candidate_sha" ]	false	tests/ci/dependabot/merge.test.sh
+merge-last-commit	scripts/ci/dependabot/merge.sh	elif .commits[-1].oid != .headRefOid then "unreadable"	elif false then "unreadable"	tests/ci/dependabot/merge.test.sh
+merge-held	scripts/ci/dependabot/merge.sh	if [ "$verdict" = held ]; then	if false; then	tests/ci/dependabot/merge.test.sh
+merge-theirs	scripts/ci/dependabot/merge.sh	if [ "${by:-}" = "$BOT" ] && [ "${head:-}" = "$candidate_sha" ]; then	if [ -n "${commit:-}" ]; then	tests/ci/dependabot/merge.test.sh
+merge-lost	scripts/ci/dependabot/merge.sh	if [ "${by:-}" = "$BOT" ] && [ "${head:-}" = "$candidate_sha" ]; then	if false; then	tests/ci/dependabot/merge.test.sh
+merge-external	scripts/ci/dependabot/merge.sh	-f status=in_progress -f external_id=unjudged	-f status=in_progress	tests/ci/dependabot/merge.test.sh
+merge-stale-age	scripts/ci/dependabot/merge.sh	-ge "$STALE_SECONDS" ] || continue	-ge 0 ] || continue	tests/ci/dependabot/merge.test.sh
+merge-stale-never	scripts/ci/dependabot/merge.sh	expire "$commit" "$name"	true	tests/ci/dependabot/merge.test.sh
+seen-runner-clock	scripts/ci/dependabot/first-seen.sh	now="$(date -u -d "$date" +%s)" || unknown	now="$(date -u +%s)" || unknown	tests/ci/dependabot/first-seen.test.sh
+merge-title-line	scripts/ci/dependabot/merge.sh	(.title | split("\n")[0] // "")	.title	tests/ci/dependabot/merge.test.sh
+merge-title-control	scripts/ci/dependabot/merge.sh	 | gsub("[[:cntrl:]]"; ""))[0:200	)[0:200	tests/ci/dependabot/merge.test.sh
+merge-title-length	scripts/ci/dependabot/merge.sh	[0:200 - ($s | length)]	[0:200]	tests/ci/dependabot/merge.test.sh
+merge-title-whole	scripts/ci/dependabot/merge.sh	[0:200 - ($s | length)] + $s	[0:200] + $s	tests/ci/dependabot/merge.test.sh
+merge-sob-copied	scripts/ci/dependabot/merge.sh	-f commit_message="$SIGNOFF"	-f commit_message="$subject"	tests/ci/dependabot/merge.test.sh
+merge-stale-judged	scripts/ci/dependabot/merge.sh	.external_id == "judged")] | length	.external_id != "unjudged")] | length	tests/ci/dependabot/merge.test.sh
+merge-heal-finished	scripts/ci/dependabot/merge.sh	.status == "completed" and .external_id == "judged")] | length	.status == "none")] | length	tests/ci/dependabot/merge.test.sh
+merge-trap	scripts/ci/dependabot/merge.sh	trap finish EXIT	true	tests/ci/dependabot/merge.test.sh
+merge-ask	scripts/ci/dependabot/merge.sh	[ -n "$GUARD_WORKFLOW" ] && [ -n "$merge_commit" ] &&	false &&	tests/ci/dependabot/merge.test.sh
+merge-ask-close	scripts/ci/dependabot/merge.sh	gh api -X PATCH "repos/$REPO/check-runs/$check_id" -f status=completed	true -f status=completed	tests/ci/dependabot/merge.test.sh
+merge-ask-status	scripts/ci/dependabot/merge.sh	status=1	status=0	tests/ci/dependabot/merge.test.sh
+merge-exit	scripts/ci/dependabot/merge.sh	exit "$status"	exit 0	tests/ci/dependabot/merge.test.sh
+merge-heal-said	scripts/ci/dependabot/merge.sh	report "the merge ${merge_commit:0:12} has no verdict	true "the merge ${merge_commit:0:12} has no verdict	tests/ci/dependabot/merge.test.sh
+merge-dependabot	scripts/ci/dependabot/merge.sh	. == "app/dependabot" or . == "dependabot[bot]";	. == "app/dependabot";	tests/ci/dependabot/merge.test.sh
+merge-recovery-name	scripts/ci/dependabot/merge.sh	and (.user.login | dependabot)) | .number]	and .user.login == "dependabot[bot]") | .number]	tests/ci/dependabot/merge.test.sh
+merge-leave	scripts/ci/dependabot/merge.sh	exit "$rc"	exit 0	tests/ci/dependabot/merge.test.sh
+merge-first-step	.github/workflows/dependabot-merge.yml	"::error::this merges from main alone"; exit 1; }	"::error::this merges from main alone"; exit 0; }	tests/ci/dependabot/merge.test.sh
+seen-usage	scripts/ci/dependabot/first-seen.sh	[ "$#" -eq 3 ] || {	true || {	tests/ci/dependabot/first-seen.test.sh

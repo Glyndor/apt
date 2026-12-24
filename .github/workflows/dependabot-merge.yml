@@ -1,0 +1,46 @@
+name: Dependabot merge
+
+# Merges one Dependabot patch or minor whose checks are all green, seven days after this job first
+# saw what it proposes; a major, what cannot be told and a change to what verifies release
+# signatures wait for a person. It runs from main, reads the pull request through the API and checks
+# none of it out.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-merge
+  cancel-in-progress: false
+
+jobs:
+  # No `if:` anywhere in this workflow: a condition is a switch, and one that reads what a script of
+  # this change writes cannot be vouched for.
+  merge:
+    name: merge
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the squash merge
+      pull-requests: read # the open pull requests, their commits and head, and who merged one
+      issues: write # the comment on a pull request that marks what was seen, and the issue of what waits
+    steps:
+      # A run started by hand from another branch ends here. The script counts from this step, so that
+      # what follows a merge still fits in the job.
+      - name: Note when the job began, on main alone
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::this merges from main alone"; exit 1; }
+          echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+
+      - name: Merge one green patch or minor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HOLD_PATHS: "scripts/verify/"
+        run: bash ./scripts/ci/dependabot/merge.sh
