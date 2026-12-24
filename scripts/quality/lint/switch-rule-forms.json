@@ -39,7 +39,8 @@
   {"file": ".github/workflows/drift.yml", "job": "drift", "ifs": ["${{ !cancelled() }}"]},
   {"file": ".github/workflows/update.yml", "job": "render", "ifs": ["steps.render.outputs.changed == '1'"]},
   {"file": ".github/workflows/update.yml", "job": "validate", "ifs": ["needs.render.outputs.changed == '1'"]},
-  {"file": ".github/workflows/update.yml", "job": "commit", "ifs": ["needs.render.outputs.changed == '1'", "needs.render.outputs.partial == '1'"]}
+  {"file": ".github/workflows/update.yml", "job": "commit", "ifs": ["needs.render.outputs.changed == '1'", "needs.render.outputs.partial == '1'"]},
+  {"file": ".github/workflows/recover.yml", "job": "recover", "ifs": ["${{ always() && steps.publish.outputs.record == 'written' }}"], "why": "The steps after the publish step, which uploads the record of a recovery and then purges the edge and reads the archive back: they are not suites, comparisons or the script of a check, and recover.yml is run by hand and defines no check a merge waits for. They must run after a failure that follows the replacement of the bucket, which is what always() is for, and only then, which is what the output the publish step writes after the replacement is for."}
  ],
  "allowed_inputs": {
   "reusable-dco.yml": [],
@@ -52,7 +53,9 @@
  },
  "keep_base_words": [["reusable-line-limit.yml", "extensions"]],
  "cap_base_words": [["reusable-shell-ci.yml", "skip-suite-paths"]],
- "producers_may_change": [],
+ "producers_may_change": [
+  {"file": ".github/workflows/recover.yml", "ident": "publish", "digest": "eaaf4c8ce0785b3feb027f65fb79248deb04e1385e960b42421092022946be53", "why": "The step `publish` of the recovery is the producer that the recovery's own step conditions read. The placeholder holds a step of that name that publishes nothing, so the base has the producer and this entry lets the recovery's step, which the change that follows brings, stand in for it. The change that follows removes this entry: once the base holds the recovery's step, the entry has done its work."}
+ ],
  "expression_names": [{"file": ".github/workflows/distro-floor.yml", "job": "floor", "name": "${{ matrix.image }} should ${{ matrix.expect }}"}],
  "needs_the_gate": [
   {"file": ".github/workflows/tests.yml", "job": "shell", "gate": "gate"}

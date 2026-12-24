@@ -458,6 +458,9 @@ tests/ci/policy/persist-credentials.test.sh
 tests/ci/policy/workflows/skip-only-on-an-explicit-false.test.sh
 	.github/workflows/**
 
+tests/ci/policy/workflows/recovery-placeholder.test.sh
+	.github/workflows/recover.yml
+
 tests/ci/policy/permissions-declared.test.sh
 	.github/workflows/**
 
