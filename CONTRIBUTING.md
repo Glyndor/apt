@@ -204,6 +204,7 @@ CI is split by responsibility rather than gathered in one file:
 | `roster-releases.yml` | a product of the publish roster has no usable release (advisory, only on pull requests that change the roster) |
 | `mutation.yml` | a guard the suite would no longer notice, broken on purpose (the catalogue is `tests/mutation/catalog.txt` and the files of `tests/mutation/catalog.d/`): every catalogued guard once a week, and on a pull request the ones it can affect (its `gate` job tells a sweep that was not needed from one that did not run) |
 | `scheduled-retry.yml` | a failed scheduled run starts again once and opens an issue when the second attempt fails too; a publication is not started again, and its first failure opens the issue |
+| `dependabot-merge.yml` | merges a green Dependabot patch or minor seven days after it first saw what the pull request proposes (it says so in a comment there; editing or deleting that comment starts the seven days again, and so does a change in what is proposed, down to the lines next to a changed one), security updates included; anything that cannot be read as a patch or minor, a major, a removed or renamed file and a change under `scripts/verify/` wait for a person; what cannot merge is written in an issue |
 
 A new scheduled workflow is added to the lists in `scheduled-retry.yml` (its name and its file) as well as to the freshness watchers.
 
