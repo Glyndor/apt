@@ -1,0 +1,32 @@
+name: Recover a publication
+
+# A placeholder until the recovery joins this job, which the change after this one does. It carries no `if:` and no
+# `needs:` on purpose: the lint that refuses switchable jobs reads the forms of a job from the base commit
+# (switch-rule-forms.json), so a pull request that adds a condition is judged by a base that does not list it yet. The
+# conditions come with the change that follows, once the base lists them. The trigger is the recovery's own, so this
+# run is started by hand, and it does nothing but print a notice. The step `publish` is here so that the base commit has
+# the producer of the output the recovery's own conditions read: the lint judges that producer against this copy, and
+# the change that follows lists the difference in PRODUCERS_MAY_CHANGE (switch-rule-forms.json) until the next change
+# removes that entry. The step writes no output and publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The id of the run of 'Publish apt repository' that is to be recovered from"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  recover:
+    name: recover
+    runs-on: ubuntu-26.04
+    # Bound: one notice, which takes seconds.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Placeholder until the recovery joins this job
+        id: publish
+        run: echo "::notice::the recovery of a publication joins this job in the next change; this run did nothing"
