@@ -96,7 +96,7 @@ check 'the curl partial-file diagnostic is preserved' 1 "$(said 'curl: (18)')"
 # Execute both actual workflow entry points, without the unrelated archive
 # signature steps. A deleted invocation must not look like a successful check.
 mkdir -p "$WORK/root/.github/workflows" "$WORK/root/public/install"
-cp -r "$HERE/scripts" "$WORK/root/scripts"
+cp -R "$HERE/scripts" "$WORK/root/scripts"
 cp "$WORK/expected/"* "$WORK/root/public/install/"
 printf 'env:\n  PRODUCTS: "podup epistle:amd64"\n' > "$WORK/root/.github/workflows/publish.yml"
 for workflow in health-check publish; do

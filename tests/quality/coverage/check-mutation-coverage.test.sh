@@ -87,13 +87,13 @@ entry() { printf '%s\t%s\t%s\t%s\t%s\n' "$@"; }
 	done
 } > "$F/tests/mutation/catalog.txt"
 printf '%s\t%s\t%s\n' keyring/upgrade/tool '|| fail "no hostname"' 'the fixture exempts it' > "$F/tests/mutation/exemptions.txt"
-cp -r "$F" "$WORK/pristine"
+cp -R "$F" "$WORK/pristine"
 
 run() { # -> rc; output in $WORK/out
 	bash "$CHECK" "$F" > "$WORK/out" 2>&1
 }
 said() { grep -cF -- "$1" "$WORK/out"; }
-reset() { rm -rf "$F"; cp -r "$WORK/pristine" "$F"; }
+reset() { rm -rf "$F"; cp -R "$WORK/pristine" "$F"; }
 drop() { # <id>: remove one entry from the fixture catalogue
 	grep -v "^$1	" "$F/tests/mutation/catalog.txt" > "$WORK/cat" && mv "$WORK/cat" "$F/tests/mutation/catalog.txt"
 }
@@ -317,10 +317,10 @@ check "every refusal in this repository has an entry or an exemption" "0" "$rc"
 
 R="$WORK/repo"
 mkdir -p "$R/tests/mutation" "$R/.github/workflows"
-cp -r "$HERE/scripts" "$R/"; mkdir -p "$R/keyring"; cp -r "$HERE/keyring/upgrade" "$R/keyring/"
+cp -R "$HERE/scripts" "$R/"; mkdir -p "$R/keyring"; cp -R "$HERE/keyring/upgrade" "$R/keyring/"
 cp "$HERE"/.github/workflows/*.yml "$R/.github/workflows/"
 cp "$HERE/tests/mutation/exemptions.txt" "$R/tests/mutation/" 2>/dev/null || true
-cp -r "$HERE/tests/mutation/catalog.d" "$R/tests/mutation/" 2>/dev/null || true
+cp -R "$HERE/tests/mutation/catalog.d" "$R/tests/mutation/" 2>/dev/null || true
 for part in "$HERE/tests/mutation/catalog.txt" "$HERE"/tests/mutation/catalog.d/*.txt; do
 	[ -f "$part" ] || continue
 	dest="$R/${part#"$HERE"/}"

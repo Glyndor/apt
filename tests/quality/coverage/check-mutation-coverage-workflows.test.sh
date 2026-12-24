@@ -55,11 +55,11 @@ entry() { printf '%s\t%s\t%s\t%s\t%s\n' "$@"; }
 	entry gate-third .github/workflows/gate.yml '|| exit 3' '|| true' tests/b.test.sh
 } > "$F/tests/mutation/catalog.txt"
 : > "$F/tests/mutation/exemptions.txt"
-cp -r "$F" "$WORK/pristine"
+cp -R "$F" "$WORK/pristine"
 
 run() { bash "$CHECK" "$F" > "$WORK/out" 2>&1; }
 said() { grep -cF -- "$1" "$WORK/out"; }
-reset() { rm -rf "$F"; cp -r "$WORK/pristine" "$F"; }
+reset() { rm -rf "$F"; cp -R "$WORK/pristine" "$F"; }
 drop() { grep -v "^$1	" "$F/tests/mutation/catalog.txt" > "$WORK/cat" && mv "$WORK/cat" "$F/tests/mutation/catalog.txt"; }
 line_of() { grep -nF -- "$2" "$F/$1" | head -1 | cut -d: -f1; }
 
@@ -109,7 +109,7 @@ check "every refusal of this repository, its workflows included, has an entry or
 
 R="$WORK/repo"
 mkdir -p "$R/tests/mutation" "$R/.github/workflows" "$R/keyring"
-cp -r "$HERE/scripts" "$R/"; cp -r "$HERE/keyring/upgrade" "$R/keyring/"
+cp -R "$HERE/scripts" "$R/"; cp -R "$HERE/keyring/upgrade" "$R/keyring/"
 cp "$HERE"/.github/workflows/*.yml "$R/.github/workflows/"
 cp "$HERE/tests/mutation/exemptions.txt" "$R/tests/mutation/"
 grep -v '^health-check-stale	' "$HERE/tests/mutation/catalog.txt" > "$R/tests/mutation/catalog.txt"

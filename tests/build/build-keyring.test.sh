@@ -52,7 +52,7 @@ REPO="$WORK/repo"
 BUILD="$REPO/scripts/build/build-keyring.sh"
 mkdir -p "$REPO/scripts/build" "$REPO/keyring/upgrade"
 cp "$HERE/scripts/build/build-keyring.sh" "$REPO/scripts/build/"
-cp -r "$HERE"/keyring/* "$REPO/keyring/"
+cp -R "$HERE"/keyring/* "$REPO/keyring/"
 git -C "$REPO" init -q
 git -C "$REPO" add -A
 git -C "$REPO" -c user.name=test -c user.email=test@example.invalid \
@@ -200,7 +200,7 @@ cp "$BUILD" "$detached/scripts/build/"
 # Every packaged input, not just the ones this case is about: the build fails
 # closed on a missing one, and a fixture short of a file would fail here for
 # that reason instead of the missing history this case exists to check.
-cp -r "$REPO"/keyring/* "$detached/keyring/"
+cp -R "$REPO"/keyring/* "$detached/keyring/"
 
 got=0
 out="$("$detached/scripts/build/build-keyring.sh" "$detached/out" 2>&1)" || got=$?
@@ -222,7 +222,7 @@ key_repo() { # $1=dir $2=gpg lifetime spec
 	local dir="$1" life="$2"
 	rm -rf "$dir"; mkdir -p "$dir/scripts/build" "$dir/keyring/upgrade"
 	cp "$HERE/scripts/build/build-keyring.sh" "$dir/scripts/build/"
-	cp -r "$HERE"/keyring/* "$dir/keyring/"
+	cp -R "$HERE"/keyring/* "$dir/keyring/"
 	rm -f "$dir/keyring/glyndor-apt-key.asc"
 	local home="$dir/.gnupg"; mkdir -p "$home"; chmod 700 "$home"
 	GNUPGHOME="$home" gpg --batch --quiet --passphrase '' \
@@ -304,7 +304,7 @@ echo
 # on its own before the check is reached.
 
 NOKEY="$WORK/nokey"
-cp -r "$REPO" "$NOKEY"
+cp -R "$REPO" "$NOKEY"
 export GNUPGHOME="$WORK/gnupg-nokey"; mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
 gpg --batch --quiet --passphrase '' --quick-generate-key 'nokey <nokey@example.invalid>' ed25519 sign never 2>/dev/null
 printf 'payload\n' > "$WORK/payload"
@@ -344,7 +344,7 @@ expect() {
 variant() { # $1=name  $2=shell snippet run inside the copy, before the commit
 	local d="$WORK/v-$1"
 	rm -rf "$d"
-	cp -r "$REPO" "$d"
+	cp -R "$REPO" "$d"
 	( cd "$d" && eval "$2" && git add -A \
 		&& git -c user.name=test -c user.email=test@example.invalid commit -qm "variant $1" )
 	mkdir -p "$WORK/v-$1-out"
@@ -373,7 +373,7 @@ expect "and no package was written" test ! -e "$WORK/v-secret-key-out/glyndor-ar
 # pipe. Under pipefail the old pipeline reported that as "no secret key" and
 # packaged the key; the refusal must hold whatever the timing. Everything but
 # --show-keys goes to the real gpg, so the dearmor step is the real one.
-long="$WORK/long"; rm -rf "$long"; cp -r "$REPO" "$long"
+long="$WORK/long"; rm -rf "$long"; cp -R "$REPO" "$long"
 stub_dir="$WORK/gpg-stub"; mkdir -p "$stub_dir"
 real_gpg="$(command -v gpg)"
 cat > "$stub_dir/gpg" <<EOF
@@ -399,7 +399,7 @@ expect "and no package was written for it" test ! -e "$WORK/long-out/glyndor-arc
 
 # The version has to grow with the commits whatever zone their author is in.
 # 01:00 at +0200 is 23:00 UTC the day before; 00:30 at +0000 is later.
-tz="$WORK/tz"; rm -rf "$tz"; cp -r "$REPO" "$tz"
+tz="$WORK/tz"; rm -rf "$tz"; cp -R "$REPO" "$tz"
 git -C "$tz" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m base
 echo "# one" >> "$tz/keyring/glyndor.sources"
 git -C "$tz" add -A
@@ -426,7 +426,7 @@ n=0
 for input in glyndor-upgrade glyndor-upgrade.service glyndor-upgrade.timer maintainer-postinst maintainer-prerm maintainer-postrm; do
 	n=$((n + 1))
 	day="0$n"
-	d="$WORK/in-$n"; rm -rf "$d"; cp -r "$REPO" "$d"
+	d="$WORK/in-$n"; rm -rf "$d"; cp -R "$REPO" "$d"
 	echo "# changed" >> "$d/keyring/upgrade/$input"
 	git -C "$d" add -A
 	GIT_COMMITTER_DATE="2031-01-${day}T12:00:00+0000" GIT_AUTHOR_DATE="2031-01-${day}T12:00:00+0000" \

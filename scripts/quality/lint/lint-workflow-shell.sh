@@ -129,7 +129,7 @@ for block in "$work"/*.sh; do
 	# The shebang counts as line 1 and the block body starts at line 2, so a
 	# finding on line N of the block sits on line (start + N - 1) of the
 	# workflow: start is the `run:` line and body line 1 follows it.
-	sed 's/\${{[^}]*}}/GHEXPR/g' "$block" > "$block.clean"
+	sed 's/[$]{{[^}]*}}/GHEXPR/g' "$block" > "$block.clean"
 	mv "$block.clean" "$block"
 
 	if ! out="$(shellcheck -S "$severity" -f gcc "$block" 2>&1)"; then

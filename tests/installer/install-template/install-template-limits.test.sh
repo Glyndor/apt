@@ -21,7 +21,7 @@
 # script, and dash then ends quietly with status 0 having run half of it. Every
 # command the installer runs takes its stdin from /dev/null for that reason; the
 # stubs here read stdin the way a hungry child would.
-pipebin="$WORK/pipebin"; rm -rf "$pipebin"; cp -r "$BIN" "$pipebin"
+pipebin="$WORK/pipebin"; rm -rf "$pipebin"; cp -R "$BIN" "$pipebin"
 printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' > "$pipebin/apt-get"
 cat > "$pipebin/dpkg" <<'STUB'
 #!/bin/sh
@@ -52,7 +52,7 @@ check "and it ran to the end: the product was verified after the install" "1" "$
 # middle of `curl | sudo sh` left the work directory behind; the installer turns
 # INT and TERM into an exit so the trap runs. TERM is what a background job can
 # be sent here (a non-interactive shell starts background jobs ignoring INT).
-slowbin="$WORK/slowbin"; rm -rf "$slowbin"; cp -r "$BIN" "$slowbin"
+slowbin="$WORK/slowbin"; rm -rf "$slowbin"; cp -R "$BIN" "$slowbin"
 cat > "$slowbin/curl" <<'STUB'
 #!/bin/sh
 echo "$$" > "$WORK/curl.pid"

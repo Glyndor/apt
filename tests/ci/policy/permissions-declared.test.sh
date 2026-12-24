@@ -156,7 +156,7 @@ trap 'rm -rf "$BAD"' EXIT
 # fixture <file> <sed expression>: a copy of the workflows with one file changed. A change
 # that does nothing is reported, so a rule is never judged against a copy that still holds.
 fixture() {
-	rm -f "$BAD"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
+	rm -f "${BAD:?}"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
 	sed -i "$2" "$BAD/$1"
 	if cmp -s "$BAD/$1" "$HERE/.github/workflows/$1"; then echo "FIXTURE INERT: $1 $2"; fi
 }
@@ -196,7 +196,7 @@ check "a write the cancel job does not need is named for the job" \
 fixture unpublished-release.yml 's/^      actions: write$/      actions: write\n      contents: write/'
 check "a write the start job does not need is named for the job" \
 	"unpublished-release.yml: start holds contents: write; nothing in this repository writes to GitHub" "$(violations "$BAD")"
-rm -f "$BAD"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
+rm -f "${BAD:?}"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
 printf 'on: push\npermissions:\n  contents: read\njobs:\n  other:\n    permissions:\n      contents: read\n      actions: write\n    runs-on: ubuntu-26.04\n    steps:\n      - run: true\n' > "$BAD/extra.yaml"
 check "a write in a job that is not an allowed job is named for the job" \
 	"extra.yaml: other holds actions: write; nothing in this repository writes to GitHub" "$(violations "$BAD")"
@@ -204,7 +204,7 @@ fixture cancel-others.yml 's/^      actions: write      # only in this job$//'
 check "the cancel job without its write is accepted" "" "$(violations "$BAD")"
 
 # A workflow named .yaml is a workflow too, and a directory with none is not a pass.
-rm -f "$BAD"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
+rm -f "${BAD:?}"/*; cp "$HERE"/.github/workflows/*.y*ml "$BAD/"
 printf 'on: push\njobs:\n  sneak:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: true\n' > "$BAD/extra.yaml"
 check "a .yaml workflow with no permissions is named" \
 	"extra.yaml: declares no permissions for the workflow, so every job gets the default of the repository" "$(violations "$BAD")"
@@ -217,7 +217,7 @@ check "and a caller that passes its secrets on is named too" \
 printf 'on: [push\n' > "$BAD/extra.yaml"
 check "a file that is not YAML is named, not skipped" \
 	"extra.yaml: cannot be read as a workflow, so its permissions are unknown" "$(violations "$BAD")"
-rm -f "$BAD"/*
+rm -f "${BAD:?}"/*
 check "a directory with no workflow is not a pass" "no workflow was found, so nothing was inspected" "$(violations "$BAD")"
 
 echo "$pass passed, $fail failed"
