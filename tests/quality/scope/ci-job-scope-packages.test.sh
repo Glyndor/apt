@@ -154,7 +154,7 @@ repo no-scope 'rm -f '"$SCOPE"; echo more >> "$R/docs.md"; merge
 ask
 refused "a base with no suite map" "Command"
 check "and the command that failed is the read of the map" "1" \
-	"$(printf '%s' "$err" | grep -q "HEAD^1:$SCOPE" && echo 1 || echo 0)"
+	"$(grep -q "HEAD^1:$SCOPE" <<<"$err" && echo 1 || echo 0)"
 
 repo bad-scope 'printf "%s\n" "'"$EDITOR"'" > '"$SCOPE"; echo more >> "$R/docs.md"; merge
 ask
@@ -185,7 +185,7 @@ repo no-policy 'rm -f '"$DEPS"; echo more >> "$R/docs.md"; merge
 ask
 refused "a base with no dependency policy" "Command"
 check "and the command that failed is the read of the policy" "1" \
-	"$(printf '%s' "$err" | grep -q "HEAD^1:$DEPS" && echo 1 || echo 0)"
+	"$(grep -q "HEAD^1:$DEPS" <<<"$err" && echo 1 || echo 0)"
 
 repo no-deps 'printf "%s\n" "'"$EDITOR"'" > '"$DEPS"; echo more >> "$R/docs.md"; merge
 ask

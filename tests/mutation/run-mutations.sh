@@ -278,8 +278,7 @@ syntax_ok() { # <file> -> 0 when it parses, 1 when it does not, 2 when no check 
 		;;
 	*)
 		# A script without an extension is shell when its shebang says so.
-		head -n 1 "$1" 2>/dev/null \
-			| grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)' || return 2
+		grep -qE '^#!.*(/| )(sh|bash|dash)([[:space:]]|$)' < <(head -n 1 "$1" 2>/dev/null) || return 2
 		shell="$(head -n 1 "$1" 2>/dev/null)"
 		case "$shell" in
 		*bash*) bash -n "$1" >/dev/null 2>&1 || rc=1 ;;

@@ -48,7 +48,7 @@ new() { rm -rf "$WORK/t"; mkdir -p "$WORK/t/.github/workflows"; printf '%s' "$WO
 run_in() { # $1=dir $2=script -> stdout+stderr, status in $?
 	( cd "$1" && bash "$2" 2>&1 )
 }
-said() { printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0; }
+said() { grep -q -- "$2" <<<"$1" && echo 1 || echo 0; }
 
 # A caller of reusable-shell-ci, with whatever test-command the case wants.
 # The value is folded onto following lines by `>-`, so a YAML block scalar

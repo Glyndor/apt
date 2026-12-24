@@ -82,7 +82,7 @@ PY
 }
 
 says() { # $1=output  $2=pattern
-	printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0
+	grep -q -- "$2" <<<"$1" && echo 1 || echo 0
 }
 
 # --- the real tree passes --------------------------------------------------

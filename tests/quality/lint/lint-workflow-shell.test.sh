@@ -68,15 +68,15 @@ out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 rc=$?
 check "a planted violation fails" "1" "$rc"
 check "and names the rule it tripped" "1" \
-	"$(printf '%s' "$out" | grep -q 'SC2115' && echo 1 || echo 0)"
+	"$(grep -q 'SC2115' <<<"$out" && echo 1 || echo 0)"
 
 # The finding is useless if it points at a temporary file, and misleading if
 # it points at the wrong line of the right file. `run: |` is line 8 of the
 # workflow above and the offending command is line 10.
 check "and reports it against the workflow, not the temporary copy" "1" \
-	"$(printf '%s' "$out" | grep -q 'file=.github/workflows/planted.yml' && echo 1 || echo 0)"
+	"$(grep -q 'file=.github/workflows/planted.yml' <<<"$out" && echo 1 || echo 0)"
 check "and on the line the offending command is on" "1" \
-	"$(printf '%s' "$out" | grep -q 'line=10' && echo 1 || echo 0)"
+	"$(grep -q 'line=10' <<<"$out" && echo 1 || echo 0)"
 
 # --- an empty tree must turn it red too ----------------------------------
 
@@ -85,7 +85,7 @@ out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 rc=$?
 check "a tree with no run: blocks fails rather than reporting success" "1" "$rc"
 check "and says the extractor found nothing" "1" \
-	"$(printf '%s' "$out" | grep -q 'found no' && echo 1 || echo 0)"
+	"$(grep -q 'found no' <<<"$out" && echo 1 || echo 0)"
 
 # --- a single-line `run:` is shell too -----------------------------------
 #
@@ -108,7 +108,7 @@ out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 rc=$?
 check "a violation in a single-line run: fails" "1" "$rc"
 check "and reports it on that line of the workflow" "1" \
-	"$(printf '%s' "$out" | grep -q 'file=.github/workflows/oneline.yml,line=8' && echo 1 || echo 0)"
+	"$(grep -q 'file=.github/workflows/oneline.yml,line=8' <<<"$out" && echo 1 || echo 0)"
 
 # A quoted scalar is the same shell with YAML quoting around it, and unwrapping
 # it wrongly would either miss the finding or report on the quotes.
@@ -177,9 +177,9 @@ out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 # extractor also exits 1 (with "found no blocks"). The SC2115 finding on
 # the workflow line is what proves the body actually reached shellcheck.
 check "a dirty run: |- block trips shellcheck" "1" \
-	"$(printf '%s' "$out" | grep -q 'SC2115' && echo 1 || echo 0)"
+	"$(grep -q 'SC2115' <<<"$out" && echo 1 || echo 0)"
 check "and reports it against the right workflow and line" "1" \
-	"$(printf '%s' "$out" | grep -q 'file=.github/workflows/chomp.yml,line=10' && echo 1 || echo 0)"
+	"$(grep -q 'file=.github/workflows/chomp.yml,line=10' <<<"$out" && echo 1 || echo 0)"
 
 # The case is about the header, not the body: the same body under `run: |`
 # must reach shellcheck and trip the same rule, so a regression in the body
@@ -199,9 +199,9 @@ YML
 
 out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 check "the same body under run: | trips the same rule" "1" \
-	"$(printf '%s' "$out" | grep -q 'SC2115' && echo 1 || echo 0)"
+	"$(grep -q 'SC2115' <<<"$out" && echo 1 || echo 0)"
 check "and reports it on the same line" "1" \
-	"$(printf '%s' "$out" | grep -q 'file=.github/workflows/pipe.yml,line=10' && echo 1 || echo 0)"
+	"$(grep -q 'file=.github/workflows/pipe.yml,line=10' <<<"$out" && echo 1 || echo 0)"
 
 rm -f "$work/.github/workflows/chomp.yml" "$work/.github/workflows/pipe.yml"
 
@@ -221,7 +221,7 @@ YML
 
 out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 check "a dirty run: |+ block trips shellcheck" "1" \
-	"$(printf '%s' "$out" | grep -q 'SC2115' && echo 1 || echo 0)"
+	"$(grep -q 'SC2115' <<<"$out" && echo 1 || echo 0)"
 rm -f "$work/.github/workflows/keep.yml"
 
 # A folded (`run: >`) block joins its lines into spaces, so the shell it
@@ -244,7 +244,7 @@ out="$(cd "$work" && ./scripts/quality/lint/lint-workflow-shell.sh style 2>&1)"
 rc=$?
 check "a run: > block does not abort the extractor" "0" "$rc"
 check "and the success line counts it" "1" \
-	"$(printf '%s' "$out" | grep -q '^1 embedded' && echo 1 || echo 0)"
+	"$(grep -q '^1 embedded' <<<"$out" && echo 1 || echo 0)"
 rm -f "$work/.github/workflows/folded.yml"
 
 # All three recognised shapes together: the count must add up so an
@@ -274,7 +274,7 @@ rc=$?
 # wrong count). The number in the success line is what proves nothing
 # was silently skipped.
 check "and the success line says three" "1" \
-	"$(printf '%s' "$out" | grep -q '^3 embedded' && echo 1 || echo 0)"
+	"$(grep -q '^3 embedded' <<<"$out" && echo 1 || echo 0)"
 rm -f "$work/.github/workflows/shapes.yml"
 
 # --- bodies the extractor used to skip ----------------------------------------

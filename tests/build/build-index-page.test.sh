@@ -295,7 +295,7 @@ check "the package list is sorted under a fixed collation" "1" \
 # has -- when none does, say so rather than counting a pass nothing verified.
 collapsing_locale=""
 for loc in en_US.UTF-8 en_GB.UTF-8 de_DE.UTF-8 fr_FR.UTF-8; do
-	locale -a 2>/dev/null | grep -qix "${loc/UTF-8/utf8}" || continue
+	grep -qix "${loc/UTF-8/utf8}" < <(locale -a 2>/dev/null) || continue
 	[ "$(printf 'pod-up\npodup\n' | LC_ALL="$loc" sort -u | wc -l)" -eq 1 ] || continue
 	collapsing_locale="$loc"; break
 done

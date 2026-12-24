@@ -31,7 +31,7 @@ check() { # <description> <expected> <actual>
 		fail=$((fail + 1))
 	fi
 }
-said() { printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0; }
+said() { grep -q -- "$2" <<<"$1" && echo 1 || echo 0; }
 
 # 2026-11-21T00:00:00Z, so every age below is a whole number of days.
 NOW=1795219200

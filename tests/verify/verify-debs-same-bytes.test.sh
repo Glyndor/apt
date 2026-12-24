@@ -38,7 +38,7 @@ assert_error() {
 	shift 4
 	local got=0 out
 	out="$("$@" 2>&1)" || got=$?
-	if [ "$got" -eq "$want" ] && printf '%s' "$out" | grep -qF -- "$needle"; then
+	if [ "$got" -eq "$want" ] && grep -qF -- "$needle" <<<"$out"; then
 		echo "ok   - $desc (exit $got)"
 		pass=$((pass + 1))
 	else

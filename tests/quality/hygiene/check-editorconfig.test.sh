@@ -83,9 +83,9 @@ commit_all "$d"
 out="$(run "$d")"; rc=$?
 check "a file with no final newline fails" "1" "$rc"
 check "and the error names the file" "1" \
-	"$(printf '%s' "$out" | grep -q 'offender.txt' && echo 1 || echo 0)"
+	"$(grep -q 'offender.txt' <<<"$out" && echo 1 || echo 0)"
 check "and names the rule it broke" "1" \
-	"$(printf '%s' "$out" | grep -q 'insert_final_newline' && echo 1 || echo 0)"
+	"$(grep -q 'insert_final_newline' <<<"$out" && echo 1 || echo 0)"
 
 # --- CRLF line endings ----------------------------------------------------
 
@@ -95,7 +95,7 @@ commit_all "$d"
 out="$(run "$d")"; rc=$?
 check "a CRLF file fails" "1" "$rc"
 check "and names end_of_line rather than the newline rule" "1" \
-	"$(printf '%s' "$out" | grep -q 'end_of_line' && echo 1 || echo 0)"
+	"$(grep -q 'end_of_line' <<<"$out" && echo 1 || echo 0)"
 
 # --- trailing whitespace --------------------------------------------------
 
@@ -105,7 +105,7 @@ commit_all "$d"
 out="$(run "$d")"; rc=$?
 check "trailing whitespace fails" "1" "$rc"
 check "and names trim_trailing_whitespace" "1" \
-	"$(printf '%s' "$out" | grep -q 'trim_trailing_whitespace' && echo 1 || echo 0)"
+	"$(grep -q 'trim_trailing_whitespace' <<<"$out" && echo 1 || echo 0)"
 
 # --- Markdown is exempt from that one, by declaration ---------------------
 #
@@ -127,7 +127,7 @@ commit_all "$d"
 out="$(run "$d")"; rc=$?
 check "a file that is not valid UTF-8 fails" "1" "$rc"
 check "and names charset" "1" \
-	"$(printf '%s' "$out" | grep -q 'charset' && echo 1 || echo 0)"
+	"$(grep -q 'charset' <<<"$out" && echo 1 || echo 0)"
 
 # --- an untracked file is invisible ---------------------------------------
 #
@@ -154,7 +154,7 @@ git -C "$d" commit -q --allow-empty -m empty >/dev/null 2>&1
 out="$(run "$d")"; rc=$?
 check "a tree with no tracked files fails rather than reporting success" "1" "$rc"
 check "and says the walk found nothing" "1" \
-	"$(printf '%s' "$out" | grep -q 'no tracked files' && echo 1 || echo 0)"
+	"$(grep -q 'no tracked files' <<<"$out" && echo 1 || echo 0)"
 
 echo "$pass passed, $fail failed"
 printf 'DONE %s %d %d\n' "${BASH_SOURCE[0]##*/}" "$pass" "$fail"

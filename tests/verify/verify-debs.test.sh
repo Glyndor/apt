@@ -41,7 +41,7 @@ assert_error() {
 	shift 4 # drop want, needle, desc, and the literal "--"
 	local got=0 out
 	out="$("$@" 2>&1)" || got=$?
-	if [ "$got" -eq "$want" ] && printf '%s' "$out" | grep -qF "$needle"; then
+	if [ "$got" -eq "$want" ] && grep -qF "$needle" <<<"$out"; then
 		echo "ok   - $desc (exit $got)"
 		pass=$((pass + 1))
 	else
@@ -429,14 +429,14 @@ sign "$d/podup_1.0.0_amd64.deb"
 sign "$d/podup_1.0.0_arm64.deb"
 rc=0
 out="$("$VERIFY" "$d" "$WORK/key.b64" podup 2>&1)" || rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qF "architecture mismatch"; then
+if [ "$rc" -eq 1 ] && grep -qF "architecture mismatch" <<<"$out"; then
 	echo "ok   - an amd64 package under an arm64 asset name is refused (exit $rc)"
 	pass=$((pass + 1))
 else
 	echo "FAIL - an amd64 package under an arm64 asset name is refused (exit $rc: $out)"
 	fail=$((fail + 1))
 fi
-if printf '%s' "$out" | grep -qF "named for arm64" && printf '%s' "$out" | grep -qF "says amd64"; then
+if grep -qF "named for arm64" <<<"$out" && grep -qF "says amd64" <<<"$out"; then
 	echo "ok   - and the refusal names both architectures"
 	pass=$((pass + 1))
 else
@@ -473,7 +473,7 @@ deb="$(make_deb all_mismatch epistle-panel 0.1.0 amd64)"; cp "$deb" "$d/epistle-
 sign "$d/epistle-panel_0.1.0_all.deb"
 rc=0
 out="$("$VERIFY" "$d" "$WORK/key.b64" epistle-panel v0.1.0 2>&1)" || rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qF "architecture mismatch: epistle-panel_0.1.0_all.deb is named for all but its control field says amd64"; then
+if [ "$rc" -eq 1 ] && grep -qF "architecture mismatch: epistle-panel_0.1.0_all.deb is named for all but its control field says amd64" <<<"$out"; then
 	echo "ok   - an amd64 package under the _all.deb name is refused, naming both"
 	pass=$((pass + 1))
 else

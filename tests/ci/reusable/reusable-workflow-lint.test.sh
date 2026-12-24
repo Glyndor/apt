@@ -59,7 +59,7 @@ print(spec[True]["workflow_call"]["inputs"][sys.argv[2]].get("default"))
 PY
 }
 
-said() { printf '%s' "$1" | grep -q -- "$2" && echo 1 || echo 0; }
+said() { grep -q -- "$2" <<<"$1" && echo 1 || echo 0; }
 
 # A repository shaped like a caller, built as a pull request is checked out: a
 # base commit, a branch on top and a --no-ff merge of it, so HEAD^1 is the base.

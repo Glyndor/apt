@@ -99,13 +99,13 @@ fi
 # Reproducibility is worthless if it was achieved by building the wrong thing.
 
 control="$(dpkg-deb --field "$first")"
-if printf '%s' "$control" | grep -q '^Package: glyndor-archive-keyring$'; then
+if grep -q '^Package: glyndor-archive-keyring$' <<<"$control"; then
 	ok "the built package declares the reserved keyring name"
 else
 	no "the built package declares the reserved keyring name"
 fi
 
-if printf '%s' "$control" | grep -qE '^Version: .+\+pkg[0-9]{14}$'; then
+if grep -qE '^Version: .+\+pkg[0-9]{14}$' <<<"$control"; then
 	ok "the version carries the packaged inputs' change date"
 else
 	no "the version carries the packaged inputs' change date"
@@ -182,7 +182,7 @@ for path in ./usr/share/keyrings/glyndor.gpg ./etc/apt/sources.list.d/glyndor.so
 	./usr/lib/glyndor-archive-keyring/glyndor-upgrade \
 	./usr/lib/systemd/system/glyndor-upgrade.service \
 	./usr/lib/systemd/system/glyndor-upgrade.timer; do
-	if printf '%s' "$contents" | grep -qF " $path"; then
+	if grep -qF " $path" <<<"$contents"; then
 		ok "the package ships $path"
 	else
 		no "the package ships $path"
@@ -204,7 +204,7 @@ cp -r "$REPO"/keyring/* "$detached/keyring/"
 
 got=0
 out="$("$detached/scripts/build/build-keyring.sh" "$detached/out" 2>&1)" || got=$?
-if [ "$got" -ne 0 ] && printf '%s' "$out" | grep -qF "no git history"; then
+if [ "$got" -ne 0 ] && grep -qF "no git history" <<<"$out"; then
 	ok "a build outside a git checkout fails closed"
 else
 	no "a build outside a git checkout fails closed (exit $got)"
@@ -259,12 +259,12 @@ if [ "$rc" -ne 0 ]; then
 else
 	no "an expired key is refused (exited 0)"
 fi
-if printf '%s' "$out" | grep -q 'clients cannot use'; then
+if grep -q 'clients cannot use' <<<"$out"; then
 	ok "and the error says clients could not use it"
 else
 	no "and the error says clients could not use it (got: $out)"
 fi
-if printf '%s' "$out" | grep -q 'expired:'; then
+if grep -q 'expired:' <<<"$out"; then
 	ok "and says which way it is unusable"
 else
 	no "and says which way it is unusable (got: $out)"
@@ -285,7 +285,7 @@ if [ "$rc" -eq 0 ]; then
 else
 	no "a key expiring soon is still packaged (exit $rc: $out)"
 fi
-if printf '%s' "$out" | grep -q 'expires in'; then
+if grep -q 'expires in' <<<"$out"; then
 	ok "and the run warns how long is left"
 else
 	no "and the run warns how long is left (got: $out)"
@@ -321,7 +321,7 @@ if out="$("$NOKEY/scripts/build/build-keyring.sh" "$WORK/nokey-out" 2>&1)"; then
 else
 	ok "an armoured file carrying no public key refuses to build"
 fi
-if printf '%s' "$out" | grep -q 'keyring contains no usable key'; then
+if grep -q 'keyring contains no usable key' <<<"$out"; then
 	ok "and it is refused for the missing key, not something else"
 else
 	no "and it is refused for the missing key, not something else ($(printf '%s' "$out" | tail -n 1))"

@@ -84,7 +84,7 @@ b="$(commit "second" signed)"
 out="$(run_step "$base" "$b")"; rc=$?
 check "a range where every commit is signed off passes" "0" "$rc"
 check "and says so" "1" \
-	"$(printf '%s' "$out" | grep -q 'All commits carry a Signed-off-by trailer' && echo 1 || echo 0)"
+	"$(grep -q 'All commits carry a Signed-off-by trailer' <<<"$out" && echo 1 || echo 0)"
 
 # --- one unsigned commit fails, and is named -----------------------------
 
@@ -92,11 +92,11 @@ bad="$(commit "third, unsigned" unsigned)"
 out="$(run_step "$base" "$bad")"; rc=$?
 check "one commit without a trailer fails the range" "1" "$rc"
 check "and the error names that commit" "1" \
-	"$(printf '%s' "$out" | grep -q "$bad" && echo 1 || echo 0)"
+	"$(grep -q "$bad" <<<"$out" && echo 1 || echo 0)"
 check "and not the signed commits before it" "0" \
 	"$(printf '%s' "$out" | grep -c "$a")"
 check "and tells the author how to fix it" "1" \
-	"$(printf '%s' "$out" | grep -q 'git commit -s' && echo 1 || echo 0)"
+	"$(grep -q 'git commit -s' <<<"$out" && echo 1 || echo 0)"
 
 # --- an empty range passes, because there is nothing to attest -----------
 
@@ -190,9 +190,9 @@ evil="$(git -C "$mrepo" rev-parse HEAD)"
 out="$(run_merges "$clean" "$evil")"; rc=$?
 check "a merge carrying content present in neither parent fails" "1" "$rc"
 check "and it is refused as a tree mismatch, not something else" "1" \
-	"$(printf '%s' "$out" | grep -q 'does not match the clean merge of its parents' && echo 1 || echo 0)"
+	"$(grep -q 'does not match the clean merge of its parents' <<<"$out" && echo 1 || echo 0)"
 check "and the merge commit is named" "1" \
-	"$(printf '%s' "$out" | grep -q "$evil" && echo 1 || echo 0)"
+	"$(grep -q "$evil" <<<"$out" && echo 1 || echo 0)"
 check "and it is the only merge reported" "1" "$(printf '%s' "$out" | grep -c '::error')"
 
 # --- an octopus merge is rejected rather than assumed safe ---------------
@@ -204,7 +204,7 @@ octo="$(git -C "$mrepo" rev-parse HEAD)"
 out="$(run_merges "$evil" "$octo")"; rc=$?
 check "an octopus merge fails" "1" "$rc"
 check "and it is refused for its parent count, not its tree" "1" \
-	"$(printf '%s' "$out" | grep -q 'octopus merge is rejected' && echo 1 || echo 0)"
+	"$(grep -q 'octopus merge is rejected' <<<"$out" && echo 1 || echo 0)"
 
 # --- a hand-resolved conflict fails closed -------------------------------
 git -C "$mrepo" checkout -q -b conflict "$octo"
@@ -219,7 +219,7 @@ resolved="$(git -C "$mrepo" rev-parse HEAD)"
 out="$(run_merges "$octo" "$resolved")"; rc=$?
 check "a hand-resolved conflicting merge fails closed" "1" "$rc"
 check "and says it could not be automatically verified" "1" \
-	"$(printf '%s' "$out" | grep -q 'cannot be automatically verified' && echo 1 || echo 0)"
+	"$(grep -q 'cannot be automatically verified' <<<"$out" && echo 1 || echo 0)"
 
 # --- a range with no merge commit passes -------------------------------
 lin="$(mcommit g z "linear")"
