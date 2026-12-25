@@ -296,6 +296,11 @@ with tempfile.TemporaryDirectory() as temp:
     check(listed == [BAD] and 'podup_1.2.3' not in ' '.join(listed),
           'a package the bucket serves that neither index names is listed for removal, and the current packages are not: '
           + repr((result.returncode, text[-200:], listed)))
+    # The listing of pool/ is one page, as prune-installers.sh reads its own: every call of it carries --no-paginate.
+    pool_calls = [c for c in (_json.loads(line) for line in (case / 'aws-calls').read_text().splitlines())
+                  if 'list-objects-v2' in c and 'pool/' in c]
+    check(pool_calls and all('--no-paginate' in c for c in pool_calls),
+          'the listing of pool/ asks for one page: every call of it carries --no-paginate: ' + repr(pool_calls))
     # A file under pool/ that no index names at all, and a second architecture of a current package.
     result, text, case, listed = pool_case('stray-file', {'pool/main/z/zz/zz_1.0_amd64.deb': b'stray'})
     check(listed == ['pool/main/z/zz/zz_1.0_amd64.deb'], 'a file under pool/ that no index names is listed for removal')
@@ -304,11 +309,12 @@ with tempfile.TemporaryDirectory() as temp:
     # The served index is torn here, as every case of this block is: the list does not depend on it, and it is complete.
     result, text, case, listed = pool_case('torn-index', bad_bucket)
     check(listed == [BAD], 'the list is complete when the served index is torn or does not verify')
-    # More than one page: 1,200 current keys are on the first pages and the package is on the last one; the listing is the CLI's
-    # merged output, and the list reads it whole.
+    # More than one page: the listing is one page of 1,000 keys, and a pool of more than that is refused, not read in part.
     pages = [f'pool/main/p/pkg{number}/pkg{number}_1.0_amd64.deb' for number in range(1, 1201)]
     result, text, case, listed = pool_case('pages', {}, built=pages, listing=pages + [BAD])
-    check(listed == [BAD], 'a listing of more than one page is read whole: a package on the last page is listed')
+    check(result.returncode == 1 and 'the listing of pool/ in the bucket is not complete' in text and listed is None
+          and 'build-installers.sh' not in text,
+          'a pool of more than one page of listing is refused, and nothing is read in part')
     # The listing refused: nothing is replaced, and the run says it cannot know what to remove.
     result, text, case, listed = pool_case('listing-refused', bad_bucket, env_extra={'FAKE_LIST_ERROR': 'AccessDenied'})
     check(result.returncode == 1 and 'cannot list pool/ in the bucket' in text and listed is None
@@ -322,15 +328,49 @@ with tempfile.TemporaryDirectory() as temp:
           'a key under pool/ that climbs out of it is refused before anything is replaced')
     newline_key = 'pool/main/p/podup/podup_9.9.9_amd64.deb\npool/main/p/podup/podup_8.8.8_amd64.deb'
     result, text, case, listed = pool_case('hostile-newline', {}, listing=[newline_key])
-    check(result.returncode == 1 and 'a key with a control character' in text and listed is None
+    check(result.returncode == 1 and 'the listing of pool/ in the bucket is not a list of keys' in text and listed is None
           and 'build-installers.sh' not in text and not (case / 'writes').exists(),
           'a key with a newline in the bucket listing is refused before anything is replaced')
-    # Over the cap of 200, the list is refused before anything is replaced.
-    many = [f'pool/main/p/pkg{number}/pkg{number}_9.0_amd64.deb' for number in range(1, 202)]
-    result, text, case, listed = pool_case('over-cap', {}, listing=many)
-    check(result.returncode == 1 and 'would remove 201 packages' in text and listed is None
-          and 'build-installers.sh' not in text,
-          'a list of more than 200 packages to remove is refused before anything is replaced')
+    # The listing of pool/ is read as one complete list of keys. A listing that says it is truncated, that is not one object,
+    # or whose Contents is not a list of objects with a string key is refused before anything is replaced.
+    for label, body, what in (
+            ('truncated', '{"IsTruncated": true, "Contents": []}', 'not complete'),
+            ('empty-object', '{}', 'not complete'),
+            ('two-objects', '{"IsTruncated": false}\n{"IsTruncated": false}', 'not complete'),
+            ('contents-not-array', '{"IsTruncated": false, "Contents": "pool/x.deb"}', 'not a list of keys'),
+            ('key-not-string', '{"IsTruncated": false, "Contents": [{"Key": 5}]}', 'not a list of keys')):
+        response = work / f'listing-response-{label}.json'
+        response.write_text(body)
+        result, text, case, listed = pool_case(f'shape-{label}', {}, env_extra={'LIST_RESPONSE': str(response)})
+        check(result.returncode == 1 and f'the listing of pool/ in the bucket is {what}' in text and listed is None
+              and 'build-installers.sh' not in text and not (case / 'writes').exists(),
+              f'a listing of pool/ that is {label} is refused before anything is replaced')
+    # A real empty listing is complete and holds no key: the list is written empty, and the run says so.
+    response = work / 'listing-response-empty.json'
+    response.write_text('{"IsTruncated": false}')
+    result, text, case, listed = pool_case('shape-empty', {}, env_extra={'LIST_RESPONSE': str(response)})
+    check(listed == [] and 'removed: 0 package(s)' in text,
+          'a complete listing of pool/ with no key writes an empty list, and says so')
+    # The check requests every spelling of every removed path: a name with '+' and '~' is nine addresses, a name with one of
+    # them three, a plain name one. 66 names with both characters and six plain names are 600 addresses, and the bound is 600.
+    def both(number):
+        return f'pool/main/p/pkg{number}/pkg{number}+x~y_9.0_amd64.deb'
+    def plain(number):
+        return f'pool/main/q/qkg{number}/qkg{number}_9.0_amd64.deb'
+    at_bound = [both(n) for n in range(1, 67)] + [plain(n) for n in range(1, 7)]
+    result, text, case, listed = pool_case('spellings-600', {}, listing=at_bound)
+    check(listed is not None and sorted(listed) == sorted(at_bound) and 'addresses, over the 600' not in text,
+          'names whose spellings add up to 600 are not refused: ' + repr(text[-200:]))
+    over_bound = [both(n) for n in range(1, 67)] + [plain(n) for n in range(1, 8)]
+    result, text, case, listed = pool_case('spellings-601', {}, listing=over_bound)
+    check(result.returncode == 1 and 'would check 601 addresses, over the 600 its check covers; nothing is replaced' in text
+          and listed is None and 'build-installers.sh' not in text and not (case / 'writes').exists(),
+          'names whose spellings add up to 601 are refused before anything is replaced')
+    many_both = [both(n) for n in range(1, 68)]
+    result, text, case, listed = pool_case('spellings-603', {}, listing=many_both)
+    check(result.returncode == 1 and 'would check 603 addresses, over the 600 its check covers; nothing is replaced' in text
+          and listed is None and 'build-installers.sh' not in text,
+          '67 names with + and ~ are 603 addresses, and are refused before anything is replaced')
     # Nothing to remove: the list is written empty, and the run says so.
     result, text, case, listed = pool_case('nothing', {}, built=[BAD])
     check(listed == [] and 'removed: 0 package(s)' in text,

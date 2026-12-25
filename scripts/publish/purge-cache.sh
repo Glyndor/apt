@@ -265,9 +265,10 @@ done
 	# The empty list is dropped before the base URL is prefixed: an empty
 	# path prefixed with it would be the archive root, which is not one of
 	# the URLs this step purges.
-	# The removed paths are purged under every spelling the edge keeps a copy under: as written, with every '+' and '~' escaped
-	# in upper case, and with every one escaped in lower case, which is what apt asks for. The spellings are measured on the
-	# live archive, where '+', '%2B' and '%2b' were three copies. The pool paths of the built tree, above, are purged as written
+	# The removed paths are purged under every spelling the edge keeps a copy under: every '+' and every '~' written as it is,
+	# escaped in upper case or escaped in lower case, which is what apt asks for (served-index-lib.sh: path_spellings). A name
+	# with both is nine spellings, one with one of them three.
+	# The pool paths of the built tree, above, are purged as written
 	# and not spelled: a pool name carries its version, so the bytes under it never change, and a stale copy of one spelling is
 	# the same package as the copy of another.
 	printf '%s\n' "$pruned_paths" | awk 'NF' \

@@ -113,14 +113,17 @@ pruned_path_ok() { # $1=path -> 0 when it has one of the two shapes
 }
 
 # The spellings a removed path is requested under. The edge keeps a separate copy for each spelling of an escaped name:
-# measured on the live archive, a package whose name held '+' was three copies, as written, with '%2B' and with '%2b', and
-# apt 3.2 asks for the lower-case escape. So a path is purged and read back as written, with every '+' and '~' escaped in
-# upper case, and with every one escaped in lower case. A path with neither is one spelling. The path is in the form the
-# purge writes it: '+' and '~' as they are, every other character escaped already.
+# measured on the live archive, a package whose name held '+' was three copies, as written, with '%2B' and with '%2b'. apt 3.2
+# asks for the lower-case escapes, and another client may mix the two cases, so every '+' and every '~' of a path is spelled on
+# its own: as written, in upper case or in lower case. A name with neither is one spelling, a name with one of them three, and
+# a name with both nine. The path is in the form the purge writes it: '+' and '~' as they are, every other character escaped.
 path_spellings() { # $1=path -> its spellings, one per line, sorted and without repeats
-	{
-		printf '%s\n' "$1"
-		printf '%s\n' "$1" | sed 's/+/%2B/g; s/~/%7E/g'
-		printf '%s\n' "$1" | sed 's/+/%2b/g; s/~/%7e/g'
-	} | LC_ALL=C sort -u
+	local plus tilde spelled
+	for plus in '+' '%2B' '%2b'; do
+		for tilde in '~' '%7E' '%7e'; do
+			spelled="${1//"+"/$plus}"
+			spelled="${spelled//"~"/$tilde}"
+			printf '%s\n' "$spelled"
+		done
+	done | LC_ALL=C sort -u
 }

@@ -40,8 +40,13 @@ if args[:1] == ['s3api']:
         # LIST_EXTRA_KEYS names a JSON list of keys the listing holds beyond the files (a key with a newline, a long listing).
         if os.environ.get('LIST_EXTRA_KEYS'):
             keys = sorted(set(keys) | {key for key in json.loads(Path(os.environ['LIST_EXTRA_KEYS']).read_text()) if key.startswith(prefix)})
-        result = {'IsTruncated': os.environ.get('LIST_TRUNCATED') == '1',
-                  'Contents': [{'Key': key} for key in keys]}
+        if '--no-paginate' in args:
+            # One page, as the CLI prints it with --no-paginate: at most 1,000 keys, and IsTruncated says whether more follow.
+            result = {'IsTruncated': os.environ.get('LIST_TRUNCATED') == '1' or len(keys) > 1000,
+                      'Contents': [{'Key': key} for key in keys[:1000]]}
+        else:
+            # The CLI's automatic pagination merges every page, and the merged output carries no IsTruncated.
+            result = {'Contents': [{'Key': key} for key in keys]}
         # LIST_RESPONSE_AFTER answers the second listing of a run, the read-back after the deletes.
         listings = sum(1 for line in Path(os.environ['AWS_CALLS']).read_text().splitlines() if '"list-objects-v2"' in line)
         if os.environ.get('LIST_RESPONSE_AFTER') and listings >= 2:

@@ -242,6 +242,17 @@ with tempfile.TemporaryDirectory() as temp:
     ANSWER.clear()
     check(result.returncode == 1 and f"{LOCAL}/pool/main/p/podup/podup%2bx_9.9.9_amd64.deb still answers 200" in result.stdout + result.stderr,
           'one spelling of a removed package that still answers 200 fails the step, and that URL is named')
+    # A mixed escape is a spelling too: the edge answers 200 only for '%2B' with '%7e', and the step fails on that address.
+    BAD_BOTH = 'pool/main/p/podup/podup+x~y_9.9.9_amd64.deb'
+    result, text, written, output, case = kept_case('bad-both', bucket_extra={BAD_BOTH: b'bad publication'})
+    check(result.returncode == 0 and BAD_BOTH in (case / 'state/removed-pool.txt').read_text().splitlines(),
+          'the package with + and ~ that a bad publication left is listed for removal, as written')
+    ANSWER['/pool/main/p/podup/podup%2Bx%7ey_9.9.9_amd64.deb'] = 200
+    result, steps = run_verify(work / 'tree-kept-bad-both', case, 'bad-both-200', {'PATH': f"{work / 'nosleep'}:{os.environ['PATH']}"})
+    ANSWER.clear()
+    check(result.returncode == 1 and f"{LOCAL}/pool/main/p/podup/podup%2Bx%7ey_9.9.9_amd64.deb still answers 200" in result.stdout + result.stderr
+          and 'read-back' not in steps,
+          'a mixed-escape spelling of a removed package that still answers 200 fails the step, and that URL is named')
 
 print(f'{passed[0]} passed, 0 failed')
 print(f'DONE republish-previous-record.test.sh {passed[0]} 0')

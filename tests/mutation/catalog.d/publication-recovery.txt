@@ -140,7 +140,7 @@ publish-output-failed	scripts/publish/republish-previous.sh	fail "the bucket was
 purge-shape-guard	scripts/publish/served-index-lib.sh	if [[ "$p" == *[[:cntrl:]]* || "$p" == /* || "$p" == */ || "$p" == *..* ]]; then	if false; then	tests/publish/purge-cache/purge-cache-pruned.test.sh
 purge-shape-message	scripts/publish/purge-cache.sh	which is neither install/<name> nor pool/<component>/<prefix>/<source>/<file>.deb"; exit 1; }	which is neither install/<name> nor pool/<component>/<prefix>/<source>/<file>.deb"; }	tests/publish/purge-cache/purge-cache-pruned.test.sh
 rp-removed-shape	scripts/publish/republish-previous.sh	pruned_path_ok "$f" || fail "	pruned_path_ok "$f" || : "	tests/publish/republish-previous-index.test.sh
-rp-removed-cap	scripts/publish/republish-previous.sh	-le 200 ] \	-le 0 ] \	tests/publish/republish-previous-record.test.sh
+rp-removed-cap	scripts/publish/republish-previous.sh	-le 600 ] \	-le 0 ] \	tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
 rp-removed-200	scripts/publish/republish-previous.sh	if [ "$code" = 200 ]; then	if [ "$code" = 999 ]; then	tests/publish/republish-previous-record.test.sh
 rp-check-404	scripts/publish/republish-previous.sh	404 | 403) break ;;	404 | 403 | 200) break ;;	tests/publish/republish-previous-record.test.sh
 rp-verify-no-list	scripts/publish/republish-previous.sh	|| fail "--verify: $state holds no list	|| : "--verify: $state holds no list	tests/publish/republish-previous-record.test.sh
@@ -149,11 +149,13 @@ rp-empty-line	scripts/publish/republish-previous.sh	echo "this recovery removed 
 rp-proof-budget	scripts/publish/republish-previous.sh	-lt 600 ] \	-lt 0 ] \	tests/publish/republish-previous-record.test.sh
 rp-list-source	scripts/publish/republish-previous.sh	LC_ALL=C comm -23 "$WORK/bucket-pool" "$WORK/built-pool"	LC_ALL=C comm -13 "$WORK/bucket-pool" "$WORK/built-pool"	tests/publish/republish-previous-index.test.sh
 rp-list-refused	scripts/publish/republish-previous.sh	fail "cannot list pool/ in the bucket	: "cannot list pool/ in the bucket	tests/publish/republish-previous-index.test.sh
-rp-list-control	scripts/publish/republish-previous.sh	if test("[[:cntrl:]]") then error("a key with a control character") else . end	if false then error("a key with a control character") else . end	tests/publish/republish-previous-index.test.sh
-rp-list-control-refused	scripts/publish/republish-previous.sh	|| fail "the listing of pool/ in the bucket holds a key	|| : "the listing of pool/ in the bucket holds a key	tests/publish/republish-previous-index.test.sh
 rp-spell-read-back	scripts/publish/republish-previous.sh	url="$base/$spelling"	url="$base/$path"	tests/publish/republish-previous-record.test.sh
 rp-spell-purge	scripts/publish/purge-cache.sh	path_spellings "$_spelled"; done	printf '%s\n' "$_spelled"; done	tests/publish/purge-cache/purge-cache-pruned.test.sh
-rp-spell-lib	scripts/publish/served-index-lib.sh	sed 's/+/%2b/g; s/~/%7e/g'	sed 's/+/%2B/g; s/~/%7E/g'	tests/publish/purge-cache/purge-cache-pruned.test.sh
+rp-spell-lib	scripts/publish/served-index-lib.sh	for plus in '+' '%2B' '%2b'; do	for plus in '+' '%2B' '%2B'; do	tests/publish/purge-cache/purge-cache-pruned.test.sh
 pp-guard	scripts/publish/purge-cache.sh	if [ -n "$PURGE_PREFIX" ] && [ "$PURGE_PREFIX" != "pool/" ]; then	if false; then	tests/publish/purge-cache/purge-cache-pruned.test.sh
 pp-request	scripts/publish/purge-cache.sh	purge_request "$body" "pool prefix" "$_batch"	:	tests/publish/purge-cache/purge-cache-pruned.test.sh
 pp-verify	scripts/publish/republish-previous.sh	PURGE_PREFIX=pool/ "$ROOT/scripts/publish/purge-cache.sh"	"$ROOT/scripts/publish/purge-cache.sh"	tests/publish/republish-previous-record.test.sh
+rp-list-complete	scripts/publish/republish-previous.sh	|| fail "the listing of pool/ in the bucket is not complete; the packages to remove cannot be known: nothing is replaced"	|| :	tests/publish/republish-previous-index.test.sh
+rp-list-keys	scripts/publish/republish-previous.sh	|| fail "the listing of pool/ in the bucket is not a list of keys; the packages to remove cannot be known: nothing is replaced"	|| :	tests/publish/republish-previous-index.test.sh
+rp-spell-mixed	scripts/publish/served-index-lib.sh	for tilde in '~' '%7E' '%7e'; do	for tilde in '~' '%7E' '%7e'; do case "$plus$tilde" in '+~' | '%2B%7E' | '%2b%7e') ;; *) continue ;; esac	tests/publish/purge-cache/purge-cache-pruned.test.sh,tests/publish/republish-previous-record.test.sh
+rp-list-page	scripts/publish/republish-previous.sh	--prefix "pool/" --output json --no-paginate > "$WORK/pool-listing"	--prefix "pool/" --output json > "$WORK/pool-listing"	tests/publish/republish-previous-index.test.sh

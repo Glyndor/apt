@@ -410,18 +410,27 @@ prepare_state() {
 # The packages this recovery removes: the objects the bucket holds under pool/ that the tree this run builds does not hold.
 # The sync's last step deletes exactly that set (pool/ with --delete, after the new metadata is up), so the list is read from
 # the bucket now, before the sync, and it covers what no index names: the package a bad publication added, a file under pool/
-# that nothing names, and what a torn or unverifiable index left behind. The listing is the CLI's output with every page in it,
-# and it is read whole. Every key must have the shape the purge accepts, and there are at most 200 of them: a list that cannot
-# be purged and checked in full refuses before anything is replaced. The list is written to the state folder.
+# that nothing names, and what a torn or unverifiable index left behind. The listing is one page of the CLI's answer, and a
+# page that says it is truncated, or does not say, is refused: the packages to remove cannot be known from a part of the
+# listing. Every key must have the shape the purge accepts, and the check of the removed packages covers at most
+# 600 addresses, every spelling of every path counted (path_spellings): a list that cannot be purged and checked in full refuses
+# before anything is replaced. The list is written to the state folder.
 list_removed() {
-	local f
-	if ! aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "pool/" --output json > "$WORK/pool-listing" 2> "$WORK/aws-error"; then
+	local f spellings
+	# One page, as prune-installers.sh reads its listing. The CLI's automatic pagination merges the pages and prints no IsTruncated,
+	# so it cannot say whether the listing is complete. One page holds 1,000 keys, more than the pool of this archive: a larger pool
+	# is refused below and not read in part.
+	if ! aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "pool/" --output json --no-paginate > "$WORK/pool-listing" 2> "$WORK/aws-error"; then
 		fail "cannot list pool/ in the bucket, so the packages to remove cannot be known: $(first_line "$WORK/aws-error")"
 	fi
-	# A key with a control character would be read as two lines, and each line would be taken for a key of its own.
-	jq -r '.Contents[]?.Key | if test("[[:cntrl:]]") then error("a key with a control character") else . end' "$WORK/pool-listing" \
-		> "$WORK/bucket-keys" \
-		|| fail "the listing of pool/ in the bucket holds a key with a control character, or cannot be read; nothing is replaced"
+	# The listing is one object that says it is complete: a truncated page, or two objects, would hide keys from the list.
+	jq -se 'length == 1 and (.[0] | type == "object" and .IsTruncated == false)' "$WORK/pool-listing" > /dev/null \
+		|| fail "the listing of pool/ in the bucket is not complete; the packages to remove cannot be known: nothing is replaced"
+	# Contents, when present, is a list of objects, each with a key that is a string with no control character.
+	jq -e '(if has("Contents") then .Contents else [] end) | type == "array" and all(.[]; type == "object" and (.Key | type == "string") and
+		(.Key | length > 0) and (.Key | explode | all(.[]; . >= 32 and . != 127)))' "$WORK/pool-listing" > /dev/null \
+		|| fail "the listing of pool/ in the bucket is not a list of keys; the packages to remove cannot be known: nothing is replaced"
+	jq -r '.Contents[]?.Key' "$WORK/pool-listing" > "$WORK/bucket-keys"
 	LC_ALL=C sort -u "$WORK/bucket-keys" > "$WORK/bucket-pool"
 	mkdir -p "$out/public/pool"
 	(cd "$out/public" && find pool -type f) | LC_ALL=C sort -u > "$WORK/built-pool"
@@ -430,17 +439,23 @@ list_removed() {
 		[ -n "$f" ] || continue
 		pruned_path_ok "$f" || fail "the bucket holds $f under pool/, which is not a package path this recovery can remove; nothing is replaced"
 	done < "$WORK/removed-pool"
-	[ "$(wc -l < "$WORK/removed-pool")" -le 200 ] \
-		|| fail "this recovery would remove $(wc -l < "$WORK/removed-pool") packages, over the 200 its purge and its check cover; nothing is replaced"
+	# The check requests every spelling of every path, so the bound counts spellings, not paths.
+	spellings=0
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		spellings=$((spellings + $(path_spellings "$f" | wc -l)))
+	done < "$WORK/removed-pool"
+	[ "$spellings" -le 600 ] \
+		|| fail "this recovery would check $spellings addresses, over the 600 its check covers; nothing is replaced"
 	cp "$WORK/removed-pool" "$state/removed-pool.txt"
 	echo "removed: $(wc -l < "$WORK/removed-pool") package(s) the bucket holds under pool/ and this run does not build"
 }
 
 # The removed packages, read through the public address after the purge: each path must answer 404 or 403 under each of its
-# spellings (served-index-lib.sh: as written, and with '+' and '~' escaped in upper and in lower case), never 200. The request is
-# the plain URL the purge names, with no query string, so the edge is asked for the object it holds. A 200 is retried six times,
-# ten seconds apart as the read-back is, and then fails the step. The whole check is bounded by 600 seconds: at most 200 paths,
-# which are at most 600 requests, so the bound allows a second per request on average.
+# spellings (served-index-lib.sh: every '+' and every '~' written as it is or escaped in upper or in lower case), never 200.
+# The request is the plain URL the purge names, with no query string, so the edge is asked for the object it holds. A 200 is
+# retried six times, ten seconds apart as the read-back is, and then fails the step. The whole check is bounded by 600 seconds:
+# at most 600 requests, one for each spelling, so the bound allows a second per request on average.
 check_removed_gone() { # $1=base-url $2=the list of removed paths
 	local base="$1" list="$2" path spelling url code tries started now
 	started="$(date -u +%s)"
@@ -468,7 +483,7 @@ check_removed_gone() { # $1=base-url $2=the list of removed paths
 			done
 		done < <(path_spellings "$path")
 	done < "$list"
-	echo "the removed packages answer 404 or 403 through $base, under every spelling"
+	echo "the removed packages answer 404 or 403 through $base, under every spelling the edge can hold"
 }
 
 # The purge of the edge and the read-back of the archive, after the record is written. The publish mode runs it at the end;

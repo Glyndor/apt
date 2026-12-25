@@ -247,8 +247,10 @@ with tempfile.TemporaryDirectory() as temp:
          ['podup+1_amd64.deb', 'podup%2B1_amd64.deb', 'podup%2b1_amd64.deb']),
         ('a name with ~ is purged under three spellings', 'podup~1_amd64.deb',
          ['podup~1_amd64.deb', 'podup%7E1_amd64.deb', 'podup%7e1_amd64.deb']),
-        ('a name with + and ~ is purged under three spellings', 'podup+1~2_amd64.deb',
-         ['podup+1~2_amd64.deb', 'podup%2B1%7E2_amd64.deb', 'podup%2b1%7e2_amd64.deb']),
+        ('a name with + and ~ is purged under nine spellings, mixed escapes included', 'podup+1~2_amd64.deb',
+         ['podup+1~2_amd64.deb', 'podup+1%7E2_amd64.deb', 'podup+1%7e2_amd64.deb',
+          'podup%2B1~2_amd64.deb', 'podup%2B1%7E2_amd64.deb', 'podup%2B1%7e2_amd64.deb',
+          'podup%2b1~2_amd64.deb', 'podup%2b1%7E2_amd64.deb', 'podup%2b1%7e2_amd64.deb']),
     ]
     for label, name, names in spelling_cases:
         fresh()
