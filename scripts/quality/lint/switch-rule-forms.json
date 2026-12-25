@@ -53,9 +53,7 @@
  },
  "keep_base_words": [["reusable-line-limit.yml", "extensions"]],
  "cap_base_words": [["reusable-shell-ci.yml", "skip-suite-paths"]],
- "producers_may_change": [
-  {"file": ".github/workflows/recover.yml", "ident": "publish", "digest": "eaaf4c8ce0785b3feb027f65fb79248deb04e1385e960b42421092022946be53", "why": "The step `publish` of the recovery is the producer that the recovery's own step conditions read. The placeholder holds a step of that name that publishes nothing, so the base has the producer and this entry lets the recovery's step, which the change that follows brings, stand in for it. The change that follows removes this entry: once the base holds the recovery's step, the entry has done its work."}
- ],
+ "producers_may_change": [],
  "expression_names": [{"file": ".github/workflows/distro-floor.yml", "job": "floor", "name": "${{ matrix.image }} should ${{ matrix.expect }}"}],
  "needs_the_gate": [
   {"file": ".github/workflows/tests.yml", "job": "shell", "gate": "gate"}

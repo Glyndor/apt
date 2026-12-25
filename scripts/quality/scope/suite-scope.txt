@@ -316,6 +316,52 @@ tests/installer/readme-bootstrap.test.sh
 
 # --- the publish job ----------------------------------------------------------
 
+tests/publish/keep-served-index.test.sh
+	tests/fixtures/publish/**
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/served-index-lib.test.sh
+	scripts/publish/**
+	tests/publish/**
+
+tests/verify/read-publication-record-recovery.test.sh
+	scripts/verify/read-publication-record.sh
+	tests/verify/**
+
+tests/publish/republish-previous.test.sh
+	tests/fixtures/publish/**
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/republish-previous-binding.test.sh
+	tests/fixtures/publish/**
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/republish-previous-index.test.sh
+	tests/fixtures/publish/**
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/republish-previous-record.test.sh
+	tests/fixtures/publish/**
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/asset-caps.test.sh
+	scripts/publish/**
+	tests/publish/**
+
+tests/publish/check-recovery-run.test.sh
+	scripts/publish/**
+	tests/publish/**
+
+tests/ci/policy/workflows/recovery-workflow.test.sh
+	.github/workflows/**
+	tests/ci/policy/workflows/**
+	scripts/publish/**
+
 tests/publish/purge-cache.test.sh
 	scripts/publish/**
 	tests/publish/**
@@ -457,9 +503,6 @@ tests/ci/policy/persist-credentials.test.sh
 
 tests/ci/policy/workflows/skip-only-on-an-explicit-false.test.sh
 	.github/workflows/**
-
-tests/ci/policy/workflows/recovery-placeholder.test.sh
-	.github/workflows/recover.yml
 
 tests/ci/policy/permissions-declared.test.sh
 	.github/workflows/**

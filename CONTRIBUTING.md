@@ -246,6 +246,15 @@ SHA256 of what is served.
 changes that file moves it, and `accept_old_index` never moves it. It can be raised by a
 pull request at any time; an ordinary publish needs none.
 
+## Recovering a bad publication
+
+Use this when a publication put a package in the archive that it must not serve, and the archive has to serve the packages it served before. Run the **Recover a publication** workflow (`recover.yml`) by hand, from `main`.
+
+- **Which run to name.** The id of a run of **Publish apt repository** (`publish.yml`) on `main` that has finished, whether it succeeded or failed. A run that was cancelled, or is still going, is refused.
+- **What it republishes.** The packages the index served before that run named, under a new index signed now, so every client accepts it. Nothing else is published, and the archive key is used only after every package is proved.
+- **What it cannot do.** Run twice in a row: a recovery that already published cannot be undone by another recovery. Put back an old index: the new index is always newer than the one it replaces, unless the one it replaces is dated ahead of the clock, which the run then says in a notice, or the Date of the one it replaces cannot be read, which the run says in a notice too: the run then publishes the index it built at the clock and does not say which of the two is the newer; an index dated ahead is one no client accepts, and the recovery replaces it with the package set the archive served before the bad publication. Work across a roster change: when the product list changed since that publication, the recovery refuses until the list is the one that index held, or until the bad publication is corrected by publishing forward.
+- **Check that it ran.** The workflow shares one concurrency group with publications, and GitHub keeps one pending job per group. A publication that starts waiting can replace a recovery that is waiting. After you start a recovery, check that its run finished and that the archive serves the new index.
+
 ## Security
 
 Never open a public issue for a vulnerability. Use the Security tab →

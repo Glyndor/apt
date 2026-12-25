@@ -1,0 +1,139 @@
+# The refusals of the publication recovery: recover.yml runs republish-previous.sh, which runs the
+# keep and check scripts of the same shape, and check-recovery-run.sh runs before them. One entry per
+# refusal, in the same form as the entries of tests/mutation/catalog.txt: the refusal exactly as the
+# script writes it, and the same line with the refusal taken out. Same format as catalog.txt, which says
+# what every field means.
+keep-01	scripts/publish/keep-served-index.sh	echo "usage: keep-served-index.sh <out-dir> [<pubkey-file>]" >&2; exit 2	echo "usage: keep-served-index.sh <out-dir> [<pubkey-file>]" >&2	tests/publish/keep-served-index.test.sh
+keep-02	scripts/publish/keep-served-index.sh	fail "archive public key $PUBKEY not found"	:	tests/publish/keep-served-index.test.sh
+keep-03	scripts/publish/keep-served-index.sh	fail "$v is not configured."	:	tests/publish/keep-served-index.test.sh
+keep-04	scripts/publish/keep-served-index.sh	fail "this AWS CLI (${cli_version%%$'\n'*}) does not read AWS_ENDPOINT_URL; refusing to read from an endpoint it would ignore."	:	tests/publish/keep-served-index.test.sh
+keep-05	scripts/publish/keep-served-index.sh	fail "$v is set, and it would decide the S3 endpoint instead of AWS_ENDPOINT_URL; refusing to read."	:	tests/publish/keep-served-index.test.sh
+keep-07	scripts/publish/keep-served-index.sh	fail "could not list the bucket for the served index"	:	tests/publish/keep-served-index.test.sh
+keep-08	scripts/publish/keep-served-index.sh	fail "could not import the archive public key from $PUBKEY"	:	tests/publish/keep-served-index.test.sh
+keep-09	scripts/publish/keep-served-index.sh	fail "the served InRelease does not verify against the archive key"	:	tests/publish/keep-served-index.test.sh
+republish-01	scripts/publish/republish-previous.sh	fail "GLYNDOR_APT_GPG_PRIVATE_KEY is not set; nothing can be signed, so nothing is published"	:	tests/publish/republish-previous.test.sh
+republish-02	scripts/publish/republish-previous.sh	fail "archive public key $pubkey not found"	:	tests/publish/republish-previous-index.test.sh
+republish-04	scripts/publish/republish-previous.sh	fail "the previous index is none: this is a first publication, so there is no package set to publish again"	:	tests/publish/republish-previous.test.sh
+republish-07	scripts/publish/republish-previous.sh	fail "build-keyring.sh does not name exactly one package"	:	tests/publish/republish-previous-index.test.sh
+republish-08	scripts/publish/republish-previous.sh	fail "$name is named twice in --products"	:	tests/publish/republish-previous-index.test.sh
+republish-10	scripts/publish/republish-previous.sh	fail "the kept index names $product with an architecture that is not served: $arch"	:	tests/publish/republish-previous-index.test.sh
+republish-11	scripts/publish/republish-previous.sh	fail "the kept index names a package that is not a Debian name: $product"	:	tests/publish/republish-previous-index.test.sh
+republish-12	scripts/publish/republish-previous.sh	fail "the kept index gives $product a version that is not a Debian version: $version"	:	tests/publish/republish-previous-index.test.sh
+republish-13	scripts/publish/republish-previous.sh	fail "the kept index gives $product a pool path that climbs out of pool/ or has odd characters: $path"	:	tests/publish/republish-previous-index.test.sh
+republish-14	scripts/publish/republish-previous.sh	fail "the kept index gives $product a sha256 that is not one: $sha"	:	tests/publish/republish-previous-index.test.sh
+republish-15	scripts/publish/republish-previous.sh	fail "the kept index gives $product a size that is not a number: $size"	:	tests/publish/republish-previous-index.test.sh
+republish-16	scripts/publish/republish-previous.sh	fail "the roster changed since that publication: the previous index holds $product, which is not in --products; the recovery has to wait until the roster is the one that index held, or the bad publication is corrected by publishing forward"	:	tests/publish/republish-previous-index.test.sh
+republish-17	scripts/publish/republish-previous.sh	fail "the previous index names $product twice with different versions (${version_of[$product]} and $version)"	:	tests/publish/republish-previous-index.test.sh
+republish-18	scripts/publish/republish-previous.sh	fail "the previous index names $product $arch twice"	:	tests/publish/republish-previous-index.test.sh
+republish-19	scripts/publish/republish-previous.sh	fail "the roster changed since that publication: --products names $name, which the previous index does not hold; the recovery has to wait until the roster is the one that index held, or the bad publication is corrected by publishing forward"	:	tests/publish/republish-previous-index.test.sh
+republish-20	scripts/publish/republish-previous.sh	fail "could not list the releases of Glyndor/$name"	:	tests/publish/republish-previous-index.test.sh
+republish-21	scripts/publish/republish-previous.sh	fail "could not list the assets of Glyndor/$name $candidate"	:	tests/publish/republish-previous-index.test.sh
+republish-22	scripts/publish/republish-previous.sh	fail "no release of Glyndor/$name carries $name $version for every architecture the index declares"	:	tests/publish/republish-previous.test.sh,tests/publish/republish-previous-index.test.sh
+republish-23	scripts/publish/republish-previous.sh	fail "could not download the packages of Glyndor/$name $candidate"	:	tests/publish/republish-previous-index.test.sh
+republish-26	scripts/publish/republish-previous.sh	fail "the .deb files of $name ($tag) do not verify against the release key"	:	tests/publish/republish-previous.test.sh
+republish-27	scripts/publish/republish-previous.sh	fail "the .deb files of $name ($tag) have no provenance attestation for this release"	:	tests/publish/republish-previous-index.test.sh
+republish-28	scripts/publish/republish-previous.sh	fail "dpkg-deb cannot read $deb"	:	tests/publish/republish-previous-index.test.sh
+republish-29	scripts/publish/republish-previous.sh	fail "$deb declares '$fields', not $name $version $arch"	:	tests/publish/republish-previous-index.test.sh
+republish-30	scripts/publish/republish-previous.sh	fail "build-keyring.sh did not build the keyring package"	:	tests/publish/republish-previous-index.test.sh
+republish-31	scripts/publish/republish-previous.sh	exit 2	:	tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
+republish-32	scripts/publish/republish-previous.sh	*) return 1 ;;	*) return 0 ;;	tests/publish/republish-previous.test.sh
+recovery-run-01	scripts/publish/check-recovery-run.sh	echo "::error::usage: check-recovery-run.sh <run-id> <out-file>" >&2; exit 2	echo "::error::usage: check-recovery-run.sh <run-id> <out-file>" >&2	tests/publish/check-recovery-run.test.sh
+recovery-run-02	scripts/publish/check-recovery-run.sh	echo "::error::$id is not a run id" >&2; exit 1	echo "::error::$id is not a run id" >&2	tests/publish/check-recovery-run.test.sh
+recovery-run-03	scripts/publish/check-recovery-run.sh	echo "::error::REPO is not set" >&2; exit 2	echo "::error::REPO is not set" >&2	tests/publish/check-recovery-run.test.sh
+recovery-run-04	scripts/publish/check-recovery-run.sh	echo "::error::cannot read run $id; what it served cannot be established" >&2; exit 1	echo "::error::cannot read run $id; what it served cannot be established" >&2	tests/publish/check-recovery-run.test.sh
+recovery-run-06	scripts/publish/check-recovery-run.sh	fail "it is $path, not the publication"	:	tests/publish/check-recovery-run.test.sh
+recovery-run-07	scripts/publish/check-recovery-run.sh	fail "it ran on $branch, not main"	:	tests/publish/check-recovery-run.test.sh
+recovery-run-08	scripts/publish/check-recovery-run.sh	fail "it was started by $event"	:	tests/publish/check-recovery-run.test.sh
+recovery-run-09	scripts/publish/check-recovery-run.sh	fail "it belongs to $repo, not $REPO"	:	tests/publish/check-recovery-run.test.sh
+recovery-run-10	scripts/publish/check-recovery-run.sh	fail "it is $status"	:	tests/publish/check-recovery-run.test.sh
+recovery-run-11	scripts/publish/check-recovery-run.sh	*) fail "it concluded with $conclusion" ;;	*) : ;;	tests/publish/check-recovery-run.test.sh
+republish-keyring-written	scripts/publish/republish-previous.sh	fail "build-keyring.sh did not write $keyring_pkg.deb"	:	tests/publish/republish-previous-index.test.sh
+rec-recover-event	scripts/verify/read-publication-record.sh	.github/workflows/recover.yml:workflow_dispatch) ;;	.github/workflows/recover.yml:workflow_dispatch_none) ;;	tests/verify/read-publication-record-recovery.test.sh
+rec-recover-branch-repo	scripts/verify/read-publication-record.sh	[ "$2" = "$REPO" ] && case	true && case	tests/verify/read-publication-record-recovery.test.sh
+check-artifacts-listed	scripts/publish/check-recovery-run.sh	|| fail "cannot list the artifacts of run $id; which index it kept cannot be established"	:	tests/publish/check-recovery-run.test.sh
+check-attempt-twice	scripts/publish/check-recovery-run.sh	fail "it keeps two indexes for attempt $attempt"	:	tests/publish/check-recovery-run.test.sh
+check-no-index	scripts/publish/check-recovery-run.sh	fail "it keeps no index of any attempt (no previous-index-<attempt> artifact)"	:	tests/publish/check-recovery-run.test.sh
+republish-component	scripts/publish/republish-previous.sh	fail "the kept index gives $product a pool path with a component that starts with a dot or a dash: $path"	:	tests/publish/republish-previous-index.test.sh
+republish-index-sha-read	scripts/publish/served-index-lib.sh	|| fail "could not read $previous/served-inrelease.sha256"	:	tests/publish/republish-previous.test.sh,tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
+keep-unkept-path-shape	scripts/publish/keep-served-index.sh	served_unkept "the signed index declares a path that is not a plain relative path: $path"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-odd-chars	scripts/publish/keep-served-index.sh	served_unkept "the signed index declares a path with unexpected characters: $path"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-component	scripts/publish/keep-served-index.sh	served_unkept "the signed index declares a path with a component that starts with a dot or a dash: $path"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-missing	scripts/publish/keep-served-index.sh	served_unkept "$path is declared by the signed index but cannot be downloaded"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-size	scripts/publish/keep-served-index.sh	served_unkept "size mismatch: $path (signed $size)"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-hash	scripts/publish/keep-served-index.sh	served_unkept "hash mismatch: $path (signed $sum)"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-stanza	scripts/publish/keep-served-index.sh	served_unkept "could not read $path"	:	tests/publish/keep-served-index.test.sh
+check-leading-zero	scripts/publish/check-recovery-run.sh	fail "it keeps an index named $name, which the publication does not write"	:	tests/publish/check-recovery-run.test.sh
+republish-kept-no-inrelease	scripts/publish/served-index-lib.sh	fail "the kept index has no InRelease"	:	tests/publish/republish-previous-index.test.sh
+republish-kept-import	scripts/publish/served-index-lib.sh	|| fail "could not import the archive public key from $pubkey"	|| :	tests/publish/republish-previous-index.test.sh
+republish-kept-verify	scripts/publish/served-index-lib.sh	|| fail "the kept index does not verify against the archive key"	|| :	tests/publish/republish-previous.test.sh,tests/publish/republish-previous-index.test.sh
+republish-kept-path-shape	scripts/publish/served-index-lib.sh	fail "the kept index declares a path that is not a plain relative path: $path"	:	tests/publish/republish-previous-index.test.sh
+republish-kept-path-chars	scripts/publish/served-index-lib.sh	fail "the kept index declares a path with unexpected characters or a component that starts with a dot or a dash: $path"	:	tests/publish/republish-previous-index.test.sh
+republish-kept-not-kept	scripts/publish/served-index-lib.sh	fail "the kept index declares $path, which is not kept"	:	tests/publish/republish-previous-index.test.sh
+republish-kept-copy	scripts/publish/served-index-lib.sh	|| fail "the kept copy of $path is not what the kept index declares"	|| :	tests/publish/republish-previous-index.test.sh
+republish-kept-sha-names	scripts/publish/served-index-lib.sh	|| fail "the kept index is not the one its served-inrelease.sha256 names"	|| :	tests/publish/republish-previous-index.test.sh
+republish-kept-read-packages	scripts/publish/served-index-lib.sh	|| fail "could not read the kept Packages $path"	|| :	tests/publish/republish-previous-index.test.sh
+republish-tsv-matches	scripts/publish/republish-previous.sh	|| fail "served-index.tsv does not match the signed index it was kept from"	|| :	tests/publish/republish-previous-index.test.sh
+keep-unkept-inrelease-missing	scripts/publish/keep-served-index.sh	served_unkept "dists/$DIST/InRelease is not in the bucket, but other files of the index are"	:	tests/publish/keep-served-index.test.sh
+keep-unkept-inrelease-download	scripts/publish/keep-served-index.sh	served_unkept "dists/$DIST/InRelease cannot be downloaded"	:	tests/publish/keep-served-index.test.sh
+republish-archs-declared	scripts/publish/republish-previous.sh	fail "publish.yml declares no ARCHITECTURES"	:	tests/publish/republish-previous-index.test.sh
+recovery-recover-404	scripts/verify/read-publication-record.sh	[ "$workflow" = recover.yml ] && case "$(cat "$work/listing-error")" in *"HTTP 404"*) true ;; *) false ;; esac; then	false; then	tests/verify/read-publication-record-recovery.test.sh
+ofs-tab	scripts/publish/served-index-lib.sh	BEGIN { OFS = "\t" }	BEGIN { OFS = " " }	tests/publish/republish-previous.test.sh,tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
+check-commit-unusable	scripts/publish/check-recovery-run.sh	echo "::error::run $id has no usable commit" >&2; exit 1	echo "::error::run $id has no usable commit" >&2	tests/publish/check-recovery-run.test.sh
+check-main-unreadable	scripts/publish/check-recovery-run.sh	echo "::error::cannot read the commit of main in $REPO" >&2; exit 1	echo "::error::cannot read the commit of main in $REPO" >&2	tests/publish/check-recovery-run.test.sh
+check-main-not-hex	scripts/publish/check-recovery-run.sh	echo "::error::the commit of main in $REPO is not a commit id: $main_sha" >&2; exit 1	echo "::error::the commit of main in $REPO is not a commit id: $main_sha" >&2	tests/publish/check-recovery-run.test.sh
+check-tag-exists	scripts/publish/check-recovery-run.sh	echo "::error::a tag named main exists in $REPO: a run on it reads as a run on main; delete the tag and start again" >&2	echo "::error::a tag named main exists in $REPO: a run on it reads as a run on main; delete the tag and start again" >&2; exit 0	tests/publish/check-recovery-run.test.sh
+check-tag-unknown	scripts/publish/check-recovery-run.sh	echo "::error::cannot tell whether a tag named main exists in $REPO" >&2; exit 1	echo "::error::cannot tell whether a tag named main exists in $REPO" >&2	tests/publish/check-recovery-run.test.sh
+check-tag-probe	scripts/publish/check-recovery-run.sh	if gh api "repos/$REPO/git/ref/tags/main" --jq .object.sha > /dev/null 2> "$tag_err"; then	if false; then	tests/publish/check-recovery-run.test.sh
+check-tag-404	scripts/publish/check-recovery-run.sh	*"HTTP 404"*) ;;	*"HTTP 404"*) exit 1 ;;	tests/publish/check-recovery-run.test.sh
+check-compare-failed	scripts/publish/check-recovery-run.sh	echo "::error::cannot compare run $id's commit with main" >&2; exit 1	echo "::error::cannot compare run $id's commit with main" >&2	tests/publish/check-recovery-run.test.sh
+check-not-in-history	scripts/publish/check-recovery-run.sh	echo "::error::run $id ran on commit $head_sha, which is not in the history of main" >&2; exit 1	echo "::error::run $id ran on commit $head_sha, which is not in the history of main" >&2	tests/publish/check-recovery-run.test.sh
+check-status-accepted	scripts/publish/check-recovery-run.sh	ahead | identical) ;;	ahead | identical) exit 1 ;;	tests/publish/check-recovery-run.test.sh
+republish-r1-none	scripts/publish/republish-previous.sh	none) fail "no publication record older than run $run: the kept index cannot be tied to what the archive served" ;;	none) : ;;	tests/publish/republish-previous-binding.test.sh
+republish-r1-served	scripts/publish/republish-previous.sh	|| fail "the kept index is not the one the archive served before run $run"	|| :	tests/publish/republish-previous-binding.test.sh
+republish-r2-newer	scripts/publish/republish-previous.sh	|| fail "run $newest_run published after run $run; recovering $run would undo it"	|| :	tests/publish/republish-previous-binding.test.sh
+republish-r2-no-newest	scripts/publish/republish-previous.sh	|| fail "the records of the publications answer no newest record, but one before run $run"	|| :	tests/publish/republish-previous-binding.test.sh
+republish-reader-answer	scripts/publish/republish-previous.sh	|| fail "the records of the publications answer without the newest and the one before run $run"	|| :	tests/publish/republish-previous-binding.test.sh
+republish-reader-failed	scripts/publish/republish-previous.sh	|| fail "the records of the publications cannot be read; nothing is published"	|| :	tests/publish/republish-previous-binding.test.sh
+republish-run-usage	scripts/publish/republish-previous.sh	[[ "$run" =~ ^[0-9]+$ ]] || usage	[[ "$run" =~ ^[0-9]+$ ]] || :	tests/publish/republish-previous-binding.test.sh
+republish-r3-serves-kept	scripts/publish/republish-previous.sh	|| fail "the archive already serves the index kept by run $run; there is nothing to recover"	|| :	tests/publish/republish-previous-binding.test.sh
+record-chain-count	scripts/verify/read-publication-record.sh	[ "$#" -eq 5 ] && [ "$3" = --self ] || {	: || {	tests/verify/read-publication-record-recovery.test.sh
+record-chain-run-id	scripts/verify/read-publication-record.sh	[[ "$chain" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record-recovery.test.sh
+record-chain-time-read	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot read the time of run $chain" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
+record-chain-time-usable	scripts/verify/read-publication-record.sh	|| { echo "::error::run $chain has no usable time: '$chain_at'" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
+republish-bucket-unreadable	scripts/publish/republish-previous.sh	fail "cannot read the index the archive serves: $(first_line "$WORK/aws-error")"	:	tests/publish/republish-previous-binding.test.sh
+served-index-listed-other	scripts/publish/served-index-lib.sh	*) return 1 ;;	*) return 0 ;;	tests/publish/served-index-lib.test.sh
+record-chain-self	scripts/verify/read-publication-record.sh	[[ "$self" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record-recovery.test.sh
+record-chain-workflows	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot list the workflows of $REPO; what the last one served cannot be established" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
+record-chain-recovery-404	scripts/verify/read-publication-record.sh	echo "::error::cannot list the runs of the recovery; what the last one served cannot be established" >&2; exit 1 ;;	: ;;	tests/verify/read-publication-record-recovery.test.sh
+record-chain-later	scripts/verify/read-publication-record.sh	echo "::error::run $later published after run $chain; recovering $chain would undo it; $advice"	:	tests/verify/read-publication-record-recovery.test.sh
+republish-kept-arch	scripts/publish/republish-previous.sh	*) fail "the kept index names $product with an architecture the roster does not declare: $arch" ;;	*) : ;;	tests/publish/republish-previous.test.sh
+republish-state-gone	scripts/publish/republish-previous.sh	|| fail "$state holds no state of --prepare"	|| :	tests/publish/republish-previous.test.sh
+republish-state-missing	scripts/publish/republish-previous.sh	[ -f "$deb" ] || fail "$product $version $arch is not in the state of --prepare"	[ -f "$deb" ] || :	tests/publish/republish-previous.test.sh
+republish-state-changed	scripts/publish/republish-previous.sh	|| fail "the .deb of $product $version $arch differs from the row it was proved against; nothing is published"	|| :	tests/publish/republish-previous.test.sh
+republish-state-extra	scripts/publish/republish-previous.sh	|| fail "the state holds a .deb that its rows do not name"	|| :	tests/publish/republish-previous.test.sh
+republish-state-other-set	scripts/publish/republish-previous.sh	fail "the prepared package set is not the one the kept index names"	:	tests/publish/republish-previous.test.sh
+republish-state-names	scripts/publish/republish-previous.sh	fail "the prepared product list is not the one the kept index names"	:	tests/publish/republish-previous.test.sh
+republish-state-size	scripts/publish/republish-previous.sh	|| fail "the .deb of $product $version $arch is not the size the kept index gives; nothing is published"	|| :	tests/publish/republish-previous.test.sh
+
+republish-nonnumeric-size	scripts/publish/republish-previous.sh	fail "Glyndor/$name's release asset $asset has a non-numeric size ($size)"	:	tests/publish/republish-previous.test.sh
+republish-advertised-cap	scripts/publish/republish-previous.sh	fail "Glyndor/$name's release asset $asset advertises $size bytes, over the cap of $cap bytes for a .${asset##*.}"	:	tests/publish/republish-previous.test.sh
+republish-delivered-deb-cap	scripts/publish/republish-previous.sh	fail "Glyndor/$name's release asset ${deb##*/} is $got_size bytes after the download, over the cap of $MAX_DEB_BYTES bytes for a .deb"	:	tests/publish/republish-previous.test.sh
+republish-delivered-sig-cap	scripts/publish/republish-previous.sh	fail "Glyndor/$name's release asset ${deb##*/}.sig is $got_size bytes after the download, over the cap of $MAX_SIG_BYTES bytes for a .sig"	:	tests/publish/republish-previous.test.sh
+republish-state-dups	scripts/publish/republish-previous.sh	fail "the prepared product list names $dup twice"	:	tests/publish/republish-previous.test.sh
+republish-date-unsigned	scripts/publish/republish-previous.sh	fail "the index this recovery built does not verify against the archive key"	:	tests/publish/republish-previous-index.test.sh
+republish-date-not-newer	scripts/publish/republish-previous.sh	fail "the index this recovery built is not newer than the index the archive serves; nothing is uploaded: $reason"	:	tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
+republish-date-identical	scripts/publish/republish-previous.sh	fail "the index this recovery built is the index the archive serves; nothing is uploaded"	:	tests/publish/republish-previous-index.test.sh
+record-run-created-order	scripts/verify/read-publication-record.sh	(.run_started_at // "-")	(.created_at // "-")	tests/verify/read-publication-record-recovery.test.sh
+record-chain-created-order	scripts/verify/read-publication-record.sh	--jq .run_started_at)"	--jq .created_at)"	tests/verify/read-publication-record-recovery.test.sh
+record-run-time-usable	scripts/verify/read-publication-record.sh	echo "::error::run $id has no usable time: '$started'; it may have published, and the archive cannot be read until it leaves the window: delete the run, or wait" >&2	:	tests/verify/read-publication-record-recovery.test.sh
+record-run-not-started	scripts/verify/read-publication-record.sh	case "$started" in -) continue ;; esac	case "$started" in -) false ;; esac	tests/verify/read-publication-record-recovery.test.sh
+record-chain-self-newest	scripts/verify/read-publication-record.sh	[ "${self:-}" != "$id" ] || continue	:	tests/verify/read-publication-record-recovery.test.sh
+publish-record-output	scripts/publish/republish-previous.sh	[ -z "${GITHUB_OUTPUT:-}" ] || echo "record=written" >> "$GITHUB_OUTPUT"	:	tests/publish/republish-previous-record.test.sh
+publish-stale-record-removed	scripts/publish/republish-previous.sh	rm -f "$out/record/published-index"	:	tests/publish/republish-previous-record.test.sh
+publish-stop-after-usage	scripts/publish/republish-previous.sh	[ "$2" = record ] || usage	:	tests/publish/republish-previous-record.test.sh
+publish-stop-after-ignored	scripts/publish/republish-previous.sh	if [ "$stop_after" = record ]; then	if false; then	tests/publish/republish-previous-record.test.sh
+publish-verify-dispatch	scripts/publish/republish-previous.sh	verify) verify_state ;;	verify) : ;;	tests/publish/republish-previous-record.test.sh
+publish-verify-usage	scripts/publish/republish-previous.sh	[ -n "$base" ] && [ -n "$out" ] || usage	:	tests/publish/republish-previous-record.test.sh
+publish-verify-no-state	scripts/publish/republish-previous.sh	fail "--verify: $state holds no state of --prepare"	:	tests/publish/republish-previous-record.test.sh
+publish-record-write-failed	scripts/publish/republish-previous.sh	fail "the bucket was replaced by this run and no record was written: run the recovery again; its second attempt publishes the same package set under a newer index and writes the record. The reason: ${record_out//::error::/}"	:	tests/publish/republish-previous-record.test.sh
+publish-output-failed	scripts/publish/republish-previous.sh	fail "the bucket was replaced by this run and its record was written, but the workflow was not told: run the recovery again"	:	tests/publish/republish-previous-record.test.sh

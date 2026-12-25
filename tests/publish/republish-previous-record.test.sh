@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# The publication record and the verify mode of republish-previous.sh. The record is kept, and uploaded, only when
+# the publish step says it wrote it after the bucket was replaced. The steps after the replacement (the purge, the
+# installers and the read-back) run under --stop-after or under --verify, in that order, and a failure in any of
+# them fails the run with the record already written. The steps after the replacement are stubs that fail when
+# the case says so. The other parts are republish-previous.test.sh and republish-previous-index.test.sh; the
+# fixtures are in tests/fixtures/publish/republish_harness.py.
+set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
+python3 - <<'PY'
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+root = Path.cwd()
+sys.path.insert(0, str(root / 'tests/fixtures/publish'))
+from republish_harness import build, sha
+
+with tempfile.TemporaryDirectory() as temp:
+    work = Path(temp)
+    globals().update(vars(build(work, root)))
+
+    # --- the record of a publication is kept, and uploaded, only when the publish step says it wrote it after the bucket
+    # was replaced. The steps after the replacement are stubs that fail when the case says so.
+    def finished_tree(name, real_write=True):
+        tree = stub_tree(name, build='real')
+
+        def stub(path, body):
+            (tree / path).write_text('#!/usr/bin/env bash\n' + body)
+            (tree / path).chmod(0o755)
+        # Each step names itself in STEP_LOG, when a case gives one, so a case can say which steps ran.
+        stub('scripts/build/build-installers.sh', 'exit 0\n')
+        stub('scripts/publish/sync-archive.sh', 'exit 0\n')
+        stub('scripts/publish/purge-cache.sh', 'echo purge >> "${STEP_LOG:-/dev/null}"\n'
+             '[ -z "${PURGE_FAIL:-}" ] || { echo "purge failed" >&2; exit 1; }\n')
+        stub('scripts/verify/verify-installers.sh', 'echo installers >> "${STEP_LOG:-/dev/null}"\n'
+             '[ -z "${INSTALLERS_FAIL:-}" ] || { echo "installers failed" >&2; exit 1; }\n')
+        stub('scripts/verify/verify-published.sh', 'echo read-back >> "${STEP_LOG:-/dev/null}"\n'
+             '[ -z "${READBACK_FAIL:-}" ] || { echo "read-back failed" >&2; exit 1; }\n')
+        if real_write:
+            shutil.copy(root / 'scripts/verify/write-publication-record.sh', tree / 'scripts/verify/write-publication-record.sh')
+        else:
+            stub('scripts/verify/write-publication-record.sh', 'echo "::error::the index that was published cannot be recorded" >&2\nexit 1\n')
+        return tree
+    kept_built = work / 'built-kept'
+    kept_built.write_bytes(built_at('Thu, 24 Dec 2026 10:00:00 UTC'))
+    kept_record = f'2026-12-24T10:00:00Z {sha(kept_built.read_bytes())}\n'
+
+    def kept_case(label, extra=None, tamper_fn=None, tree_name=None, built=kept_built, publish_extra=None, real_write=True):
+        output = work / f'github-output-{label}'
+        output.write_text('')
+        steps_file = work / f'steps-{label}'
+        steps_file.write_text('')
+        env = {'BUILT_INRELEASE': str(built), 'INDEX_NOW': '1800000000', 'GITHUB_OUTPUT': str(output),
+               'STEP_LOG': str(steps_file)}
+        env.update(extra or {})
+        result, text, gh_log, case = run_case(f'kept-{label}', rows, served, served_tsv=tsv, bucket_index=served_body,
+                                              env_extra=env, tree=finished_tree(tree_name or f'tree-kept-{label}', real_write),
+                                              tamper=tamper_fn, publish_extra=publish_extra)
+        record = case / 'out/record/published-index'
+        written = record.read_text() if record.exists() else 'absent'
+        return result, text, written, output.read_text(), case
+    # The bucket is replaced: the record is written, its output is set, and the run fails when a later step fails.
+    for label, flag in (('purge', 'PURGE_FAIL'), ('installers', 'INSTALLERS_FAIL'), ('read-back', 'READBACK_FAIL')):
+        result, text, written, output, case = kept_case(label, {flag: '1'})
+        check(result.returncode != 0 and written == kept_record and output == 'record=written\n',
+              f'a --publish whose {label} fails after the bucket is replaced keeps the record, sets its output, and exits non-zero')
+    result, text, written, output, case = kept_case('clean')
+    check(result.returncode == 0 and written == kept_record and output == 'record=written\n',
+          'a --publish that completes keeps the record and sets its output, and exits zero')
+    # Refused before the replacement: no output, and a record left by an earlier step is not kept either.
+    def stale(state):
+        (state.parent / 'out/record').mkdir(parents=True, exist_ok=True)
+        (state.parent / 'out/record/published-index').write_text('2026-11-26T16:00:00Z ' + '0' * 64 + '\n')
+    older_built = work / 'built-kept-older'
+    older_built.write_bytes(built_at('Tue, 22 Dec 2026 10:00:00 UTC'))
+    result, text, written, output, case = kept_case('refused', built=older_built, tamper_fn=stale)
+    check(result.returncode == 1 and written == 'absent' and output == '',
+          'a --publish refused before the bucket is replaced keeps no record and sets no output, and a stale record is removed')
+
+    # --- --stop-after record: the record and its output, and nothing after the replacement: no purge, no installers, no
+    # read-back. The verify mode then does those three, in that order, on what the publish left; and each failure in it
+    # fails the run with the record already written.
+    result, text, written, output, case = kept_case('stop', publish_extra=['--stop-after', 'record'])
+    stopped = (work / 'steps-stop').read_text().split()
+    check(result.returncode == 0 and written == kept_record and output == 'record=written\n' and stopped == [],
+          '--stop-after record returns after the record and its output, and calls neither the purge nor the read-back')
+    def verify_args(case):
+        return ['--verify', str(case / 'state'), '--base-url', 'https://apt.invalid', '--pubkey', str(ARCHIVE_PUB),
+                '--out', str(case / 'out')]
+    def run_verify(tree, case, label, env_extra=None):
+        steps_file = work / f'steps-verify-{label}'
+        steps_file.write_text('')
+        env = dict(os.environ, STEP_LOG=str(steps_file))
+        env.update(env_extra or {})
+        result = subprocess.run(['bash', str(tree / 'scripts/publish/republish-previous.sh'), *verify_args(case)],
+                                cwd=tree, env=env, capture_output=True, text=True)
+        return result, steps_file.read_text().split()
+    result, steps = run_verify(work / 'tree-kept-stop', work / 'kept-stop', 'alone')
+    check(result.returncode == 0 and steps == ['purge', 'installers', 'read-back'],
+          'verify mode alone runs the purge, the installers and the read-back, in that order, on the state the publish left')
+    for label, flag in (('purge', 'PURGE_FAIL'), ('installers', 'INSTALLERS_FAIL'), ('read-back', 'READBACK_FAIL')):
+        result, text, written, output, case = kept_case(f'stop-{label}', publish_extra=['--stop-after', 'record'])
+        result, steps = run_verify(work / f'tree-kept-stop-{label}', case, label, {flag: '1'})
+        check(result.returncode != 0 and written == kept_record and output == 'record=written\n',
+              f'verify mode fails the run when the {label} fails, and the record was written before it')
+    # An unknown value of --stop-after is refused before anything runs.
+    case = work / 'kept-stop'
+    unknown = subprocess.run(['bash', str(work / 'tree-kept-stop/scripts/publish/republish-previous.sh'), '--publish',
+                              str(case / 'state'), '--previous', str(case / 'previous'), '--base-url', 'https://apt.invalid',
+                              '--pubkey', str(ARCHIVE_PUB), '--out', str(case / 'out'), '--run', '50', '--self', '99',
+                              '--stop-after', 'nothing'], cwd=work / 'tree-kept-stop', env=dict(os.environ, STEP_LOG=str(work / 'steps-unknown')),
+                             capture_output=True, text=True)
+    check(unknown.returncode == 2 and 'usage: republish-previous.sh' in unknown.stderr,
+          'an unknown value of --stop-after is refused with the usage')
+    # The verify mode refuses what it cannot run on: no base URL, and a state that --prepare did not leave.
+    verify_tree = work / 'tree-kept-stop'
+    no_base = subprocess.run(['bash', str(verify_tree / 'scripts/publish/republish-previous.sh'), '--verify', str(case / 'state'),
+                              '--pubkey', str(ARCHIVE_PUB), '--out', str(case / 'out')], cwd=verify_tree, capture_output=True, text=True)
+    check(no_base.returncode == 2, 'the verify mode refuses a run without the base URL, with the usage')
+    empty_state = work / 'empty-state'
+    empty_state.mkdir(exist_ok=True)
+    no_state = subprocess.run(['bash', str(verify_tree / 'scripts/publish/republish-previous.sh'), '--verify', str(empty_state),
+                               '--base-url', 'https://apt.invalid', '--pubkey', str(ARCHIVE_PUB), '--out', str(case / 'out')],
+                              cwd=verify_tree, capture_output=True, text=True)
+    check(no_state.returncode == 1 and '--verify: ' in no_state.stdout + no_state.stderr
+          and 'holds no state of --prepare' in no_state.stdout + no_state.stderr,
+          'the verify mode refuses a state that --prepare did not leave, and says so')
+    # The bucket is replaced and the record cannot be written: one error line says so and what to do; nothing is kept.
+    result, text, written, output, case = kept_case('write-fail', publish_extra=['--stop-after', 'record'], real_write=False)
+    check(result.returncode == 1 and written == 'absent' and output == '' and text.count('::error::') == 1
+          and 'the bucket was replaced by this run and no record was written' in text and 'run the recovery again' in text,
+          'a record that cannot be written after the replacement fails with one error line that says the bucket was replaced')
+    # The record is written but the workflow cannot be told: the run fails, and says so.
+    result, text, written, output, case = kept_case('output-fail', {'GITHUB_OUTPUT': str(work / 'no-such-dir' / 'output')},
+                                                    publish_extra=['--stop-after', 'record'])
+    check(result.returncode == 1 and written == kept_record and 'the workflow was not told' in text,
+          'a record written but not announced fails the run, and says the workflow was not told')
+
+print(f'{passed[0]} passed, 0 failed')
+print(f'DONE republish-previous-record.test.sh {passed[0]} 0')
+PY

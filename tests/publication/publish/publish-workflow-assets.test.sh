@@ -164,6 +164,9 @@ run_step() { # $1=tag  $2=assets text  $3=products  $4=archs
 	: > "$WORK/calls"
 	local work
 	work="$(mktemp -d "$WORK/run.XXXXXX")"
+	# The step sources the byte caps of the releases from the repository, as it does in the checkout.
+	mkdir -p "$work/scripts/publish"
+	cp "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/publish/asset-caps.sh" "$work/scripts/publish/"
 	(
 		cd "$work" || exit 1
 		PRODUCTS="$products" ARCHITECTURES="$archs" GH_TOKEN="x" \

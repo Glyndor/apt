@@ -3,6 +3,7 @@
 # sync-archive.sh against a local model of the bucket. No credentials, sockets
 # or real AWS calls are involved.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../.."
 python3 - <<'PY'
 import json

@@ -1,13 +1,13 @@
 name: Recover a publication
 
-# A placeholder until the recovery joins this job, which the change after this one does. It carries no `if:` and no
-# `needs:` on purpose: the lint that refuses switchable jobs reads the forms of a job from the base commit
-# (switch-rule-forms.json), so a pull request that adds a condition is judged by a base that does not list it yet. The
-# conditions come with the change that follows, once the base lists them. The trigger is the recovery's own, so this
-# run is started by hand, and it does nothing but print a notice. The step `publish` is here so that the base commit has
-# the producer of the output the recovery's own conditions read: the lint judges that producer against this copy, and
-# the change that follows lists the difference in PRODUCERS_MAY_CHANGE (switch-rule-forms.json) until the next change
-# removes that entry. The step writes no output and publishes nothing.
+# By hand, from main, after a publication that shipped a package the archive must not serve. It does not put the
+# previous index back: it publishes the previous package set again, signed anew, so the Date of the index moves
+# forward (unless the index the archive serves is dated ahead of the clock, which the run says in a notice, or the Date of the index the archive serves cannot be read, which the run says in a notice too: the run then publishes the index it built at the clock and does not say which of the two is the newer) and the archive keeps the set a previous signed index declared. The archive key, the bucket credentials
+# and the purge credentials are in the environment `publish`, as they are for publish.yml, and nothing else in this
+# repository reads them. The previous index it reads is kept for 14 days by publish.yml. It publishes only when the
+# kept index is the one the archive served just before the run, and no publication or recovery came after that run.
+# The step that downloads and parses packages holds no bucket credential: the publish step reads the bucket, holds the
+# archive key and is the only step that writes to the archive.
 on:
   workflow_dispatch:
     inputs:
@@ -18,15 +18,139 @@ on:
 
 permissions: {}
 
+# The group of publish.yml: a recovery and a publication never write at once. GitHub keeps one pending job per group, so a
+# publication that starts waiting replaces a recovery that is waiting, and a recovery queued behind one replaces it in
+# turn: a recovery that is not started is not run, and the operator checks that this one ran.
+concurrency:
+  group: publish-apt
+  cancel-in-progress: false
+
+env:
+  # The same archive, products and architectures as publish.yml.
+  ARCHIVE_URL: "https://apt.glyndor.net"
+  PRODUCTS: "podup epistle podman"
+
 jobs:
   recover:
     name: recover
     runs-on: ubuntu-26.04
-    # Bound: one notice, which takes seconds.
-    timeout-minutes: 5
+    # The environment whose branch policy admits main only, as publish.yml's.
+    environment: publish
     permissions:
       contents: read
+      actions: read # the run to recover from and its artifact
+    # The download of the packages, the build, the upload, the purge and the read back: the publication's budget.
+    timeout-minutes: 30
     steps:
-      - name: Placeholder until the recovery joins this job
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: '[ "$REF" = refs/heads/main ] || { echo "::error::$REF is not refs/heads/main; nothing is published"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Full history so build-keyring.sh can derive the keyring package version, as in publish.yml.
+          fetch-depth: 0
+      - name: Install reprepro and the signature verifier
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq reprepro python3-cryptography
+          # The ML-DSA-65 half of the release signature needs cryptography
+          # 50.0.2, which the distribution does not carry. It is installed only
+          # once keyring/glyndor-release-mldsa65.b64 holds a key, the first
+          # moment a second signature can be checked at all: until then the
+          # verifier refuses any .mldsa65.sig before importing the library, and
+          # this job installs nothing from PyPI. The wheel is pinned by hash and
+          # binary only, so nothing is resolved and no build script runs beside
+          # the signing keys of the later steps; the venv lives outside the
+          # workspace.
+          if grep -qvE '^[[:space:]]*(#|$)' keyring/glyndor-release-mldsa65.b64 2>/dev/null; then
+            python3 -m venv "$RUNNER_TEMP/mldsa-venv"
+            "$RUNNER_TEMP/mldsa-venv/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/verify/verify-debs-requirements.txt
+          fi
+
+      - name: Check the run to recover from
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          ./scripts/publish/check-recovery-run.sh "$RUN_ID" "$RUNNER_TEMP/previous-artifact"
+          artifact="$(cat "$RUNNER_TEMP/previous-artifact")"
+          printf 'name=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
+
+      - name: Download the index the run kept
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.check.outputs.name }}
+          path: ${{ runner.temp }}/previous
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      # Downloads every package of the previous set and proves it, with the release key and the attestations, and checks
+      # the run it recovers from. It holds no archive key: the bytes it fetches and parses are attacker-influenced.
+      - name: Download and prove the previous package set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+          SELF_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # The ML-DSA-65 verifier of verify-debs.sh is on PATH only when the venv exists, as in publish.yml.
+          mldsa_venv="${RUNNER_TEMP:-}/mldsa-venv"
+          if [ -x "$mldsa_venv/bin/python3" ]; then
+            PATH="$mldsa_venv/bin:$PATH"
+          fi
+          ./scripts/publish/republish-previous.sh --prepare "$RUNNER_TEMP/republish-state" \
+            --previous "$RUNNER_TEMP/previous" --products "$PRODUCTS" --pubkey keyring/glyndor-apt-key.asc \
+            --run "$RUN_ID" --self "$SELF_RUN"
+
+      # Builds, signs and uploads the previous package set and writes the record of it, as publish.yml does. It
+      # takes its package set from the kept index of the run to recover from, the artifact downloaded to
+      # $RUNNER_TEMP/previous, which it verifies with the archive key again: the state the step above left is only
+      # checked against that index. It holds no GitHub token.
+      - name: Publish the previous package set again, and write the record
         id: publish
-        run: echo "::notice::the recovery of a publication joins this job in the next change; this run did nothing"
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          GLYNDOR_APT_GPG_PRIVATE_KEY: ${{ secrets.GLYNDOR_APT_GPG_PRIVATE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.GLYNDOR_APT_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.GLYNDOR_APT_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ secrets.GLYNDOR_APT_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          ./scripts/publish/republish-previous.sh --publish "$RUNNER_TEMP/republish-state" \
+            --previous "$RUNNER_TEMP/previous" --run "$RUN_ID" --base-url "$ARCHIVE_URL" --pubkey keyring/glyndor-apt-key.asc \
+            --out "$RUNNER_TEMP/republish" --stop-after record
+
+      # The record the publication leaves, written by republish-previous.sh: the same artifact and retention as
+      # publish.yml's, so the next publication reads it the way it reads its own. It is uploaded straight after the publish
+      # step, which stops at the record, so a job that dies later keeps it. It is uploaded after any outcome, a cancelled run
+      # included; the publish step says that it wrote the record, which it does only once the bucket is replaced. A record
+      # from an earlier step, or a run refused before the replacement, is never uploaded.
+      - name: Keep the record for the next publication
+        if: ${{ always() && steps.publish.outputs.record == 'written' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apt-published-index
+          path: ${{ runner.temp }}/republish/record/published-index
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+      # The purge of the edge and the read-back of the archive: after the record is uploaded, so that a job that dies during
+      # them has kept the record. It runs only when the publish step wrote the record, and fails the run as it always has.
+      - name: Purge the cache and read the archive back
+        if: ${{ always() && steps.publish.outputs.record == 'written' }}
+        env:
+          CF_TOKEN: ${{ secrets.GLYNDOR_CF_PURGE_TOKEN }}
+          CF_ZONE: ${{ secrets.GLYNDOR_CF_ZONE_ID }}
+        run: |
+          set -euo pipefail
+          ./scripts/publish/republish-previous.sh --verify "$RUNNER_TEMP/republish-state" \
+            --base-url "$ARCHIVE_URL" --pubkey keyring/glyndor-apt-key.asc --out "$RUNNER_TEMP/republish"

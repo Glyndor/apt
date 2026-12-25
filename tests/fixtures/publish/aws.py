@@ -32,6 +32,9 @@ def files(root):
 if args[:1] == ['s3api']:
     assert args[args.index('--bucket') + 1] == 'glyndor-apt', args
     if args[1] == 'list-objects-v2':
+        if os.environ.get('FAKE_LIST_ERROR'):
+            print(os.environ['FAKE_LIST_ERROR'], file=sys.stderr)
+            sys.exit(255)
         prefix = args[args.index('--prefix') + 1]
         keys = sorted(key for key in files(bucket) if key.startswith(prefix))
         result = {'IsTruncated': os.environ.get('LIST_TRUNCATED') == '1',
@@ -76,6 +79,22 @@ if args[:3] == ['s3', 'sync', 's3://glyndor-apt/pool/']:
             dst = Path(args[3]) / key.removeprefix('pool/')
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
+    sys.exit(0)
+# keep-served-index.sh downloads one object out of the bucket into a local file.
+if args[:2] == ['s3', 'cp'] and args[2].startswith('s3://glyndor-apt/'):
+    key = args[2].removeprefix('s3://glyndor-apt/')
+    if os.environ.get('FAIL_DOWNLOAD') == '1':
+        print('injected download failure', file=sys.stderr)
+        sys.exit(42)
+    if os.environ.get('FAKE_READ_ERROR') and key == 'dists/stable/InRelease':
+        print(os.environ['FAKE_READ_ERROR'], file=sys.stderr)
+        sys.exit(int(os.environ.get('FAKE_READ_STATUS', '1')))
+    source = bucket / key
+    if not source.is_file():
+        print(f'An error occurred (NoSuchKey) when calling the GetObject operation: {key}', file=sys.stderr)
+        sys.exit(1)
+    Path(args[3]).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, args[3])
     sys.exit(0)
 if args[:2] == ['s3', 'cp']:
     key = args[2].removeprefix('public/')

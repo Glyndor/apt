@@ -54,6 +54,10 @@ api)
 			page=$((page + 1))
 		done
 		;;
+	*/actions/workflows/recover.yml/runs*)
+		# No recovery in these cases: its list is empty. The runs of a recovery are read by their own suite.
+		[ -z "${FAIL_RUNS:-}" ] || exit 1
+		;;
 	*/actions/runs/*/artifacts*)
 		[ -z "${FAIL_ARTIFACTS:-}" ] || exit 1
 		id="${path#repos/Glyndor/apt/actions/runs/}"; id="${id%%/*}"
@@ -75,11 +79,15 @@ fresh() { STUB="$WORK/stub"; rm -rf "$STUB"; mkdir -p "$STUB"; : > "$STUB/calls"
 # a_page: one more page of the list of runs, as GitHub answers one
 a_page() { page=$((page + 1)); : > "$STUB/page-$page.jsonl"; build_page; }
 build_page() { jq -s '{workflow_runs: .}' "$STUB/page-$page.jsonl" > "$STUB/page-$page.json"; }
-# a_run <id> [created_at] [path] [branch] [event] [repository]: one more run in the current page
+# a_run <id> [created_at] [path] [branch] [event] [repository] [run_started_at] [conclusion]: one more run in the current page
+# (run_started_at defaults to the created time; 'absent' omits it; a run with no conclusion is queued or running)
 a_run() {
 	jq -cn --argjson id "$1" --arg created "${2:-2026-11-26T16:00:00Z}" --arg path "${3:-.github/workflows/publish.yml}" \
-		--arg branch "${4:-main}" --arg event "${5:-schedule}" --arg repo "${6:-Glyndor/apt}" \
-		'{id: $id, created_at: $created, path: $path, head_branch: $branch, event: $event, head_repository: {full_name: $repo}}' \
+		--arg branch "${4:-main}" --arg event "${5:-schedule}" --arg repo "${6:-Glyndor/apt}" --arg started "${7:-${2:-2026-11-26T16:00:00Z}}" \
+		--arg conclusion "${8:-}" \
+		'{id: $id, created_at: $created, path: $path, head_branch: $branch, event: $event, head_repository: {full_name: $repo},
+		  conclusion: (if $conclusion == "" then null else $conclusion end)}
+		  | if $started == "absent" then . else . + {run_started_at: $started} end' \
 		>> "$STUB/page-$page.jsonl"
 	build_page
 }
@@ -104,6 +112,31 @@ a_run 20 2026-11-25T06:00:00Z; keeps 20 2026-11-25T06:00:00Z 2
 check "the record of the newest publication that kept one" "0 $REC_A" "$(read_record) $(got)"
 fresh; a_page; a_run 40 2026-11-27T10:00:00Z; a_run 30 2026-11-26T16:00:00Z; keeps 30 2026-11-26T16:00:00Z 1
 check "a newer run that recorded nothing is passed over" "0 $REC_A" "$(read_record) $(got)"
+# A publication run again ran last: its record is the newest, though its first attempt was created before the other one.
+fresh; a_page
+a_run 40 2026-11-27T10:00:00Z; keeps 40 2026-11-27T10:00:00Z 2
+a_run 30 2026-11-26T16:00:00Z .github/workflows/publish.yml main schedule Glyndor/apt 2026-11-28T08:00:00Z; keeps 30 2026-11-26T16:00:00Z 1
+check "a publication started again after a newer one is the newest, by its latest attempt" "0 $REC_A" "$(read_record) $(got)"
+fresh; a_page
+a_run 30 2026-11-26T16:00:00Z .github/workflows/publish.yml main schedule Glyndor/apt absent success; keeps 30 2026-11-26T16:00:00Z 1
+check "a run that never started, with no start time, is passed over: nothing is read from it" "0 none" "$(read_record) $(got)"
+for conclusion in failure neutral stale action_required timed_out success; do
+	fresh; a_page; a_run 30 2026-11-26T16:00:00Z .github/workflows/publish.yml main schedule Glyndor/apt absent "$conclusion"
+	keeps 30 2026-11-26T16:00:00Z 1
+	check "a run with no start time that concluded $conclusion is passed over" "0 none" "$(read_record) $(got)"
+done
+fresh; a_page; a_run 30 2026-11-26T16:00:00Z .github/workflows/publish.yml main schedule Glyndor/apt not-a-time success
+check "a start time that is not a timestamp is refused with one error line" "1 1 yes" \
+	"$(read_record) $(grep -c '^::error::' "$WORK/out") $(grep -q "run 30 has no usable time: 'not-a-time'" "$WORK/out" && echo yes || echo no)"
+fresh
+printf '{"workflow_runs":[{"id":99,"created_at":"2026-11-26T16:00:00Z","run_started_at":"","path":".github/workflows/publish.yml","head_branch":"main","event":"schedule","head_repository":{"full_name":"Glyndor/apt"}}]}\n' > "$STUB/page-1.json"
+check "a start time that is present and empty is refused with one error line" "1 1" "$(read_record) $(grep -c '^::error::' "$WORK/out")"
+# A run that has not started (queued) has no start time and has published nothing: it is passed over, and the record of the
+# newest run that has one is read.
+fresh; a_page
+a_run 40 2026-11-27T10:00:00Z; keeps 40 2026-11-27T10:00:00Z 2
+a_run 99 2026-11-28T10:00:00Z .github/workflows/publish.yml main schedule Glyndor/apt absent
+check "a queued run without a start time is passed over, and the record of the newest started run is read" "0 2026-11-27T10:00:00Z $(printf '%064d' 2)" "$(read_record) $(got)"
 fresh; a_page; a_run 30 2026-11-26T16:00:00Z .github/workflows/publish.yml main workflow_dispatch
 keeps 30 2026-11-26T16:00:00Z 1
 check "a run started by hand counts" "0 $REC_A" "$(read_record) $(got)"
@@ -135,7 +168,7 @@ echo "-- the runs of the last 91 days are listed page by page"
 fresh; a_page; a_run 40 2026-11-25T10:00:00Z
 a_page; a_run 30 2026-11-26T16:00:00Z; keeps 30 2026-11-26T16:00:00Z 1
 check "the record of a publication on the second page is read" "0 $REC_A" "$(read_record) $(got)"
-check "and the runs are asked for page by page" "1" "$(asked '--paginate')"
+check "and the runs of each workflow are asked for page by page" "2" "$(asked '--paginate')"
 check "with a hundred runs on a page" "1" "$(asked 'workflows/publish.yml/runs?.*per_page=100')"
 check "and only the runs of the last 91 days" "1" "$(asked "workflows/publish.yml/runs?.*created=>=$(date -u -d '91 days ago' +%Y-%m-%d)")"
 check "and the branch and the workflow are still named" "1" "$(asked 'workflows/publish.yml/runs?branch=main')"
@@ -172,7 +205,7 @@ keeps 30 2026-11-26T16:00:00Z 1
 jq -n '{artifacts: [{name: "apt-published-index", expired: false}, {name: "apt-published-index", expired: false}]}' > "$STUB/artifacts-30.json"
 check "two artifacts of the name in one run" "1 absent" "$(read_record) $(got)"
 fresh
-printf '{"workflow_runs":[{"id":"x","created_at":"2026-11-26T16:00:00Z","path":".github/workflows/publish.yml","head_branch":"main","event":"schedule","head_repository":{"full_name":"Glyndor/apt"}}]}' > "$STUB/page-1.json"
+printf '{"workflow_runs":[{"id":"x","created_at":"2026-11-26T16:00:00Z","run_started_at":"2026-11-26T16:00:00Z","path":".github/workflows/publish.yml","head_branch":"main","event":"schedule","head_repository":{"full_name":"Glyndor/apt"}}]}' > "$STUB/page-1.json"
 check "a run id that is not a number" "1 absent" "$(read_record) $(got)"
 rc=0; PATH="$WORK/bin:$PATH" REPO="" bash "$SCRIPT" "$WORK/record" > "$WORK/out" 2>&1 || rc=$?
 check "REPO unset" "2" "$rc"
