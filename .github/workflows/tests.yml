@@ -129,7 +129,7 @@ jobs:
         ./tests/publication/publish/publish-workflow-index-baseline.test.sh
         ./tests/verify/check-index-baseline.test.sh
         ./tests/verify/read-publication-record.test.sh
-        ./tests/verify/read-publication-record-recovery.test.sh
+        ./tests/verify/read-publication-record/read-publication-record-recovery.test.sh
         ./tests/verify/write-publication-record.test.sh
         ./tests/publication/publish/publish-workflow-bootstrap.test.sh
         ./tests/publication/publish/publish-workflow-signing-key.test.sh

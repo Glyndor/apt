@@ -167,7 +167,7 @@ def build(work, root):
                  served_tsv=None, key=True, products='podup epistle', pubkey=None,
                  env_extra=None, args=None, tree=None, wrong_key=False, kept_packages=None,
                  kept_tamper=False, kept_extra=None, kept_from=None, kept_drop=None, chain=None, run='50', self_run='99', tamper=None,
-                 reader_fail=False, bucket_missing=False, publish_extra=None):
+                 reader_fail=False, bucket_missing=False, publish_extra=None, base_url='https://apt.invalid', bucket_files=None):
         """rows: product rows as (product, version, arch, sha) for the manifest;
         debs: {(product, tag): bytes served by the release}. The kept index is signed by the archive key, as the
         keep step would have left it, unless the case says otherwise: bucket_index 'MISSING' is no index in the
@@ -178,6 +178,10 @@ def build(work, root):
         previous.mkdir()
         bucket = case / 'bucket'
         (bucket / 'dists/stable').mkdir(parents=True)
+        # The objects the bucket holds before the run: bucket_files maps a key to its bytes.
+        for key, body in (bucket_files or {}).items():
+            (bucket / key).parent.mkdir(parents=True, exist_ok=True)
+            (bucket / key).write_bytes(body)
         if served_tsv is None:
             served_tsv = ''.join(
                 '\t'.join([p, v, a, f'pool/main/{p[0]}/{p}/{p}_{v}_{a}.deb', s, str(SIZE_OF.get(s, 1))]) + '\n'
@@ -244,7 +248,7 @@ def build(work, root):
             env.pop('GLYNDOR_APT_GPG_PRIVATE_KEY')
         env.update(env_extra or {})
         if args is None:
-            args = ['--previous', str(previous), '--products', products, '--base-url', 'https://apt.invalid',
+            args = ['--previous', str(previous), '--products', products, '--base-url', base_url,
                     '--pubkey', pubkey or str(ARCHIVE_PUB), '--out', str(case / 'out'), '--run', run,
                     '--self', self_run]
         # The two steps of a run: --prepare holds no archive key, --publish holds it, and runs only if prepare passed.
@@ -312,7 +316,9 @@ def build(work, root):
             (tree / path).chmod(0o755)
         stub('scripts/verify/read-publication-record.sh', READER_STAND_IN[len('#!/usr/bin/env bash\n'):])
         # The build of the index: it writes the index a test names, as the real build writes the one it signs.
-        stub('scripts/build/build-repo.sh', 'mkdir -p "$3/dists/stable"\ncp "$BUILT_INRELEASE" "$3/dists/stable/InRelease"\n')
+        stub('scripts/build/build-repo.sh', 'mkdir -p "$3/dists/stable/main/binary-amd64"\ncp "$BUILT_INRELEASE" "$3/dists/stable/InRelease"\n'
+             '[ -z "${BUILT_PACKAGES:-}" ] || cp "$BUILT_PACKAGES" "$3/dists/stable/main/binary-amd64/Packages"\n'
+             '[ -z "${BUILT_POOL:-}" ] || while IFS= read -r p; do mkdir -p "$3/$(dirname "$p")"; : > "$3/$p"; done < "$BUILT_POOL"\n')
         stub('scripts/verify/verify-debs.sh', f'exit {verify}\n')
         stub('scripts/verify/verify-attestations.sh', f'exit {attest}\n')
         named = ": <<'EOF'\nPackage: glyndor-archive-keyring\nEOF\n"

@@ -27,10 +27,12 @@
 # use a local server; production leaves it at the default).
 #
 # PRUNED_PATHS names a file with the archive-relative paths this publish
-# removed from the bucket, one per line: the installers of the products that
-# left the roster. They cannot come from the built tree the way every other
-# path in the list does, because a removed installer is by definition not in
-# it. They still have to be purged: the edge holds an installer for a day, so
+# removed from the bucket, one per line. Two shapes are accepted and nothing
+# else: install/<name>, an installer of a product that left the roster, and
+# pool/<component>/<prefix>/<source>/<file>.deb, a package the recovery removed.
+# They cannot come from the built tree the way every other path in the list
+# does, because a removed file is by definition not in it. They still have to
+# be purged: the edge holds an installer for a day and a package for a year, so
 # deleting the object from the bucket does not make the edge forget it.
 set -euo pipefail
 
@@ -176,6 +178,10 @@ installer_paths="$(find "$BUILT_DIR/install" -maxdepth 1 -type f -printf 'instal
 # whole reason it had to be removed. The publish hands them over in a file,
 # because by the time the edge is purged the objects are gone and there is
 # nothing left to list.
+# The shape of a removed path is served-index-lib.sh's pruned_path_ok.
+# shellcheck disable=SC1091 # the shared shape check, sourced from this repository
+. "$(dirname "$0")/served-index-lib.sh"
+
 pruned_paths=""
 if [ -n "${PRUNED_PATHS:-}" ]; then
 	if [ ! -f "$PRUNED_PATHS" ] || [ ! -r "$PRUNED_PATHS" ]; then
@@ -184,17 +190,15 @@ if [ -n "${PRUNED_PATHS:-}" ]; then
 	fi
 	pruned_paths="$(cat "$PRUNED_PATHS")"
 	# A path that climbs out of the archive would be purged as a URL
-	# elsewhere on the host, and one that is not under install/ is not
-	# something this step knows how to have removed.
+	# elsewhere on the host, and a path of any other shape is not something
+	# this step knows how to have removed.
 	case "$pruned_paths" in
 		*..*) echo "::error::the list of removed paths names a path containing '..'"; exit 1 ;;
 	esac
 	while IFS= read -r _removed; do
 		[ -n "$_removed" ] || continue
-		case "$_removed" in
-			install/*) ;;
-			*) echo "::error::the list of removed paths names '$_removed', which is not under install/"; exit 1 ;;
-		esac
+		pruned_path_ok "$_removed" \
+			|| { echo "::error::the list of removed paths names '$_removed', which is neither install/<name> nor pool/<component>/<prefix>/<source>/<file>.deb"; exit 1; }
 	done <<< "$pruned_paths"
 fi
 
@@ -247,8 +251,14 @@ done
 	# The empty list is dropped before the base URL is prefixed: an empty
 	# path prefixed with it would be the archive root, which is not one of
 	# the URLs this step purges.
+	# The removed paths are purged under every spelling the edge keeps a copy under: as written, with every '+' and '~' escaped
+	# in upper case, and with every one escaped in lower case, which is what apt asks for. The spellings are measured on the
+	# live archive, where '+', '%2B' and '%2b' were three copies. The pool paths of the built tree, above, are purged as written
+	# and not spelled: a pool name carries its version, so the bytes under it never change, and a stale copy of one spelling is
+	# the same package as the copy of another.
 	printf '%s\n' "$pruned_paths" | awk 'NF' \
-		| jq -Rr 'split("/") | map(@uri) | join("/")' | sed "s|^|$ARCHIVE_URL/|"
+		| jq -Rr 'split("/") | map(@uri) | join("/")' | sed 's/%2B/+/g' \
+		| while IFS= read -r _spelled; do path_spellings "$_spelled"; done | sed "s|^|$ARCHIVE_URL/|"
 } | awk 'NF' | LC_ALL=C sort -u > "$work/urls-content"
 
 {
@@ -287,22 +297,34 @@ warn_indices_not_purged() {
 	echo "::warning::the indices were not purged; edges may keep serving the previous index while the pool already lost its superseded packages, so a client on a stale edge can see a missing package until the next successful purge or cache expiry"
 }
 
-# And the installers this publish removed. Their objects are already gone from
-# the bucket, so the edge is the only copy left of the script of a product
-# that no longer exists, and it holds it for a day.
+# And the files this publish removed. Their objects are already gone from the
+# bucket, so the edge is the only copy left: an installer of a product that
+# left the roster for a day, a package for a year.
 warn_pruned_not_purged() {
 	[ -n "$pruned_paths" ] || return 0
-	echo "::warning::the installers this publish removed were not purged; edges may keep serving the installer of a product that left the roster until the next successful purge or cache expiry"
+	if grep -q '^install/' <<< "$pruned_paths"; then
+		echo "::warning::the installers this publish removed were not purged; edges may keep serving the installer of a product that left the roster until the next successful purge or cache expiry"
+	fi
+	if grep -q '^pool/' <<< "$pruned_paths"; then
+		echo "::warning::the packages this publish removed were not purged; edges may keep serving them for up to a year, until the next successful purge"
+	fi
 }
 
 # The diagnosis the job's timeout would otherwise never let the script print.
 # It runs while there is still time, it names the group and the batch that
 # were in flight, and it says that the budget is what stopped it.
+# What a failed request left unpurged, counted and named by its first URL, so the error says what the edge still holds.
+unpurged_note() { # $1=group label -> "; N URL(s) of the group were not purged, starting with URL", or nothing
+	local left=$(( _count - _sent ))
+	[ "$left" -gt 0 ] || return 0
+	echo "; $left URL(s) of the $1 group were not purged, starting with $(sed -n "$((_sent + 1))p" "$_cur_file")"
+}
+
 budget_stop() { # $1=group label $2=batch number $3=before|on $4=curl exit (optional)
 	if [ "$3" = "before" ]; then
-		echo "::error::the ${BUDGET}s purge budget ran out before the $1 batch $2 request; the Cloudflare purge did not finish, so the edge may keep serving the previous index"
+		echo "::error::the ${BUDGET}s purge budget ran out before the $1 batch $2 request; the Cloudflare purge did not finish, so the edge may keep serving the previous index$(unpurged_note "$1")"
 	else
-		echo "::error::the ${BUDGET}s purge budget ran out on the $1 batch $2 request: curl exited with $4, and the Cloudflare purge did not finish, so the edge may keep serving the previous index"
+		echo "::error::the ${BUDGET}s purge budget ran out on the $1 batch $2 request: curl exited with $4, and the Cloudflare purge did not finish, so the edge may keep serving the previous index$(unpurged_note "$1")"
 	fi
 	warn_indices_not_purged
 	warn_pruned_not_purged
@@ -314,6 +336,7 @@ budget_stop() { # $1=group label $2=batch number $3=before|on $4=curl exit (opti
 purge_file() { # $1=path $2=label
 	_count="$(wc -l < "$1")"
 	_sent=0
+	_cur_file="$1"
 	while [ "$_sent" -lt "$_count" ]; do
 		_batch=$((batches + 1))
 
@@ -367,7 +390,7 @@ purge_file() { # $1=path $2=label
 			if [ "$(remaining)" -le 0 ]; then
 				budget_stop "$2" "$_batch" "on" "$_rc"
 			fi
-			echo "::error::Cloudflare purge failed on $2 batch $_batch: curl exited with $_rc: $(cat "$work/curl.err")"
+			echo "::error::Cloudflare purge failed on $2 batch $_batch: curl exited with $_rc: $(cat "$work/curl.err")$(unpurged_note "$2")"
 			warn_indices_not_purged
 			warn_pruned_not_purged
 			exit 1
@@ -378,7 +401,7 @@ purge_file() { # $1=path $2=label
 		# (or a differently formatted but still successful response) could fool
 		# either way.
 		echo "$resp" | jq -e '.success == true' >/dev/null || {
-			echo "::error::Cloudflare purge failed on $2 batch $_batch: $resp"
+			echo "::error::Cloudflare purge failed on $2 batch $_batch: $resp$(unpurged_note "$2")"
 			warn_indices_not_purged
 			warn_pruned_not_purged
 			exit 1

@@ -266,6 +266,76 @@ with tempfile.TemporaryDirectory() as temp:
     check(recover_run.returncode == 1 and 'no release of Glyndor/podup carries podup 1.2.3' in recover_run.stdout
           + recover_run.stderr and '"Glyndor/podup"' in gh_calls and not (e2e / 'out/public').exists(),
           'the recovery reads, verifies and matches every row the keep step wrote, and reaches the release of podup')
+    # --- the packages to remove are read from the bucket: the pool/ objects it holds that this run does not build, which
+    # is what the sync deletes. Each case puts its objects in the fake bucket and reads the list the run writes.
+    import json as _json
+    BAD = 'pool/main/p/podup/podup_9.9.9_amd64.deb'
+    CURRENT = {'pool/main/p/podup/podup_1.2.3_amd64.deb': b'current', 'pool/main/e/epistle/epistle_0.18.0_amd64.deb': b'current'}
+    pool_inrelease = work / 'built-inrelease-pool'
+    pool_inrelease.write_bytes(built_at('Fri, 15 Jan 2027 08:00:00 UTC'))
+
+    def pool_case(label, bucket, built=(), listing=None, env_extra=None):
+        built_file = work / f'built-pool-{label}'
+        built_file.write_text(''.join(key + '\n' for key in list(CURRENT) + list(built)))
+        env = {'BUILT_INRELEASE': str(pool_inrelease), 'BUILT_POOL': str(built_file), 'INDEX_NOW': '1800000000',
+               'FAKE_LIST_ERROR_PREFIX': 'pool/'}
+        if listing is not None:
+            listing_file = work / f'listing-{label}.json'
+            listing_file.write_text(_json.dumps(listing))
+            env['LIST_EXTRA_KEYS'] = str(listing_file)
+        env.update(env_extra or {})
+        result, text, gh_log, case = run_case(f'pool-{label}', rows, served, served_tsv=tsv, bucket_files={**CURRENT, **bucket},
+                                              env_extra=env, tree=stub_tree(f'tree-pool-{label}', build='real'))
+        listed_file = case / 'state/removed-pool.txt'
+        return result, text, case, (listed_file.read_text().splitlines() if listed_file.exists() else None)
+
+    # THE case: a package the bucket serves that the index a bad publication built names and this run does not build, and that
+    # the kept index does not name either. It is listed, so the sync removes it and the purge and the read-back cover it.
+    bad_bucket = {BAD: b'bad publication'}
+    result, text, case, listed = pool_case('bad-package', bad_bucket)
+    check(listed == [BAD] and 'podup_1.2.3' not in ' '.join(listed),
+          'a package the bucket serves that neither index names is listed for removal, and the current packages are not: '
+          + repr((result.returncode, text[-200:], listed)))
+    # A file under pool/ that no index names at all, and a second architecture of a current package.
+    result, text, case, listed = pool_case('stray-file', {'pool/main/z/zz/zz_1.0_amd64.deb': b'stray'})
+    check(listed == ['pool/main/z/zz/zz_1.0_amd64.deb'], 'a file under pool/ that no index names is listed for removal')
+    result, text, case, listed = pool_case('second-arch', {'pool/main/p/podup/podup_1.2.3_arm64.deb': b'arm'})
+    check(listed == ['pool/main/p/podup/podup_1.2.3_arm64.deb'], 'a second architecture the bucket serves and the run does not build is listed')
+    # The served index is torn here, as every case of this block is: the list does not depend on it, and it is complete.
+    result, text, case, listed = pool_case('torn-index', bad_bucket)
+    check(listed == [BAD], 'the list is complete when the served index is torn or does not verify')
+    # More than one page: 1,200 current keys are on the first pages and the package is on the last one; the listing is the CLI's
+    # merged output, and the list reads it whole.
+    pages = [f'pool/main/p/pkg{number}/pkg{number}_1.0_amd64.deb' for number in range(1, 1201)]
+    result, text, case, listed = pool_case('pages', {}, built=pages, listing=pages + [BAD])
+    check(listed == [BAD], 'a listing of more than one page is read whole: a package on the last page is listed')
+    # The listing refused: nothing is replaced, and the run says it cannot know what to remove.
+    result, text, case, listed = pool_case('listing-refused', bad_bucket, env_extra={'FAKE_LIST_ERROR': 'AccessDenied'})
+    check(result.returncode == 1 and 'cannot list pool/ in the bucket' in text and listed is None
+          and 'build-installers.sh' not in text and not (case / 'writes').exists(),
+          'a listing of pool/ that is refused replaces nothing and says so')
+    # A key that is not a package path: a '..' climbs out of pool/, and a key with a newline holds two lines. Both are refused
+    # before anything is replaced.
+    result, text, case, listed = pool_case('hostile-dots', {}, listing=['pool/../x.deb'])
+    check(result.returncode == 1 and 'not a package path this recovery can remove' in text and listed is None
+          and 'build-installers.sh' not in text and not (case / 'writes').exists(),
+          'a key under pool/ that climbs out of it is refused before anything is replaced')
+    newline_key = 'pool/main/p/podup/podup_9.9.9_amd64.deb\npool/main/p/podup/podup_8.8.8_amd64.deb'
+    result, text, case, listed = pool_case('hostile-newline', {}, listing=[newline_key])
+    check(result.returncode == 1 and 'a key with a control character' in text and listed is None
+          and 'build-installers.sh' not in text and not (case / 'writes').exists(),
+          'a key with a newline in the bucket listing is refused before anything is replaced')
+    # Over the cap of 200, the list is refused before anything is replaced.
+    many = [f'pool/main/p/pkg{number}/pkg{number}_9.0_amd64.deb' for number in range(1, 202)]
+    result, text, case, listed = pool_case('over-cap', {}, listing=many)
+    check(result.returncode == 1 and 'would remove 201 packages' in text and listed is None
+          and 'build-installers.sh' not in text,
+          'a list of more than 200 packages to remove is refused before anything is replaced')
+    # Nothing to remove: the list is written empty, and the run says so.
+    result, text, case, listed = pool_case('nothing', {}, built=[BAD])
+    check(listed == [] and 'removed: 0 package(s)' in text,
+          'a bucket with nothing to remove writes an empty list, and says so')
+
 print(f'{passed[0]} passed, 0 failed')
 print(f'DONE republish-previous-index.test.sh {passed[0]} 0')
 PY

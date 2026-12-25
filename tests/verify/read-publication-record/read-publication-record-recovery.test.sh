@@ -9,7 +9,7 @@
 set -u
 export LC_ALL=C
 
-HERE="$(cd "$(dirname "$0")/../.." && pwd)"
+HERE="$(cd "$(dirname "$0")/../../.." && pwd)"
 SCRIPT="$HERE/scripts/verify/read-publication-record.sh"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

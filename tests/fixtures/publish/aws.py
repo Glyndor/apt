@@ -32,11 +32,14 @@ def files(root):
 if args[:1] == ['s3api']:
     assert args[args.index('--bucket') + 1] == 'glyndor-apt', args
     if args[1] == 'list-objects-v2':
-        if os.environ.get('FAKE_LIST_ERROR'):
+        prefix = args[args.index('--prefix') + 1]
+        if os.environ.get('FAKE_LIST_ERROR') and prefix.startswith(os.environ.get('FAKE_LIST_ERROR_PREFIX', '')):
             print(os.environ['FAKE_LIST_ERROR'], file=sys.stderr)
             sys.exit(255)
-        prefix = args[args.index('--prefix') + 1]
         keys = sorted(key for key in files(bucket) if key.startswith(prefix))
+        # LIST_EXTRA_KEYS names a JSON list of keys the listing holds beyond the files (a key with a newline, a long listing).
+        if os.environ.get('LIST_EXTRA_KEYS'):
+            keys = sorted(set(keys) | {key for key in json.loads(Path(os.environ['LIST_EXTRA_KEYS']).read_text()) if key.startswith(prefix)})
         result = {'IsTruncated': os.environ.get('LIST_TRUNCATED') == '1',
                   'Contents': [{'Key': key} for key in keys]}
         # LIST_RESPONSE_AFTER answers the second listing of a run, the read-back after the deletes.

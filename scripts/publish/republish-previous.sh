@@ -407,13 +407,85 @@ prepare_state() {
 
 }
 
+# The packages this recovery removes: the objects the bucket holds under pool/ that the tree this run builds does not hold.
+# The sync's last step deletes exactly that set (pool/ with --delete, after the new metadata is up), so the list is read from
+# the bucket now, before the sync, and it covers what no index names: the package a bad publication added, a file under pool/
+# that nothing names, and what a torn or unverifiable index left behind. The listing is the CLI's output with every page in it,
+# and it is read whole. Every key must have the shape the purge accepts, and there are at most 200 of them: a list that cannot
+# be purged and checked in full refuses before anything is replaced. The list is written to the state folder.
+list_removed() {
+	local f
+	if ! aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "pool/" --output json > "$WORK/pool-listing" 2> "$WORK/aws-error"; then
+		fail "cannot list pool/ in the bucket, so the packages to remove cannot be known: $(first_line "$WORK/aws-error")"
+	fi
+	# A key with a control character would be read as two lines, and each line would be taken for a key of its own.
+	jq -r '.Contents[]?.Key | if test("[[:cntrl:]]") then error("a key with a control character") else . end' "$WORK/pool-listing" \
+		> "$WORK/bucket-keys" \
+		|| fail "the listing of pool/ in the bucket holds a key with a control character, or cannot be read; nothing is replaced"
+	LC_ALL=C sort -u "$WORK/bucket-keys" > "$WORK/bucket-pool"
+	mkdir -p "$out/public/pool"
+	(cd "$out/public" && find pool -type f) | LC_ALL=C sort -u > "$WORK/built-pool"
+	LC_ALL=C comm -23 "$WORK/bucket-pool" "$WORK/built-pool" > "$WORK/removed-pool"
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		pruned_path_ok "$f" || fail "the bucket holds $f under pool/, which is not a package path this recovery can remove; nothing is replaced"
+	done < "$WORK/removed-pool"
+	[ "$(wc -l < "$WORK/removed-pool")" -le 200 ] \
+		|| fail "this recovery would remove $(wc -l < "$WORK/removed-pool") packages, over the 200 its purge and its check cover; nothing is replaced"
+	cp "$WORK/removed-pool" "$state/removed-pool.txt"
+	echo "removed: $(wc -l < "$WORK/removed-pool") package(s) the bucket holds under pool/ and this run does not build"
+}
+
+# The removed packages, read through the public address after the purge: each path must answer 404 or 403 under each of its
+# spellings (served-index-lib.sh: as written, and with '+' and '~' escaped in upper and in lower case), never 200. The request is
+# the plain URL the purge names, with no query string, so the edge is asked for the object it holds. A 200 is retried six times,
+# ten seconds apart as the read-back is, and then fails the step. The whole check is bounded by 600 seconds: at most 200 paths,
+# which are at most 600 requests, so the bound allows a second per request on average.
+check_removed_gone() { # $1=base-url $2=the list of removed paths
+	local base="$1" list="$2" path spelling url code tries started now
+	started="$(date -u +%s)"
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		while IFS= read -r spelling; do
+			url="$base/$spelling"
+			tries=0
+			while :; do
+				now="$(date -u +%s)"
+				[ $((now - started)) -lt 600 ] \
+					|| fail "the removed packages could not all be checked within 600 seconds; $url was not checked: run the verify step again"
+				code="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 20 "$url" 2> /dev/null || true)"
+				case "$code" in
+					404 | 403) break ;;
+				esac
+				tries=$((tries + 1))
+				if [ "$tries" -ge 6 ]; then
+					if [ "$code" = 200 ]; then
+						fail "$url still answers 200 from the edge after six attempts: the bucket is already correct; run the purge again (the verify step) and check the URL answers 404 or 403"
+					fi
+					fail "$url answers ${code:-no status} after six attempts, not 404 or 403; the removed package could not be checked"
+				fi
+				sleep 10
+			done
+		done < <(path_spellings "$path")
+	done < "$list"
+	echo "the removed packages answer 404 or 403 through $base, under every spelling"
+}
+
 # The purge of the edge and the read-back of the archive, after the record is written. The publish mode runs it at the end;
 # the verify mode runs it alone, as the later step of a workflow that keeps the record in between. One function for both.
 verify_state() {
 	[ -f "$state/names" ] || fail "--verify: $state holds no state of --prepare"
 	local -a names=()
 	mapfile -t names < "$state/names"
-	"$ROOT/scripts/publish/purge-cache.sh" "$base" "$out/public" 120
+	[ -f "$state/removed-pool.txt" ] \
+		|| fail "--verify: $state holds no list of the packages this recovery removed (removed-pool.txt); the edge cannot be purged of them"
+	if [ -s "$state/removed-pool.txt" ]; then
+		echo "purging the $(wc -l < "$state/removed-pool.txt") package(s) this recovery removed"
+	else
+		echo "this recovery removed no package"
+	fi
+	PRUNED_PATHS="$state/removed-pool.txt" "$ROOT/scripts/publish/purge-cache.sh" "$base" "$out/public" 300
+	check_removed_gone "$base" "$state/removed-pool.txt"
 	(cd "$out" && "$ROOT/scripts/verify/verify-installers.sh" "$base" public/install "${names[@]}")
 	"$ROOT/scripts/verify/verify-published.sh" "$base" "$pubkey" 6 10 600 "$(sha_of "$out/public/dists/stable/InRelease")"
 }
@@ -530,6 +602,7 @@ publish_state() {
 	else
 		echo "::notice::the archive serves no index that verifies, so the index this recovery built has nothing to be newer than"
 	fi
+	list_removed
 	(cd "$out" && "$ROOT/scripts/build/build-installers.sh" public/install "${names[@]}")
 	(cd "$out" && "$ROOT/scripts/publish/sync-archive.sh")
 	# From here the bucket holds the index this run built. The record of it is written at once, and the output that tells

@@ -74,7 +74,7 @@ tests/publication/publish/publish-workflow-index-baseline.test.sh python3-yaml
 tests/ci/policy/workflows/recovery-workflow.test.sh python3-yaml
 tests/verify/check-index-baseline.test.sh -
 tests/verify/read-publication-record.test.sh -
-tests/verify/read-publication-record-recovery.test.sh -
+tests/verify/read-publication-record/read-publication-record-recovery.test.sh -
 tests/verify/write-publication-record.test.sh -
 tests/publication/publish/publish-workflow-signing-key.test.sh -
 tests/publication/publish/publish-workflow-sync.test.sh -

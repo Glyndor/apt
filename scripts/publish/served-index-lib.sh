@@ -96,3 +96,31 @@ packages_of() {
 		END { flush(); exit bad }
 	' "$1"
 }
+
+# The two shapes a removed path can have, and no other: install/<name>, as installers have always been, and
+# pool/<component>/<prefix>/<source>/<file>.deb, the layout reprepro gives the pool. A name is made of the characters
+# Debian file names use, and no segment starts with a dot or a dash. A control character, an absolute path, a path
+# that ends in a slash (an empty file name) and any '..' are refused whatever the shape.
+pruned_path_ok() { # $1=path -> 0 when it has one of the two shapes
+	local p="$1" pool_re='^pool/[A-Za-z0-9][A-Za-z0-9+~_.-]*/[A-Za-z0-9][A-Za-z0-9+~_.-]*/[A-Za-z0-9][A-Za-z0-9+~_.-]*/[A-Za-z0-9][A-Za-z0-9+~_.-]*\.deb$'
+	if [[ "$p" == *[[:cntrl:]]* || "$p" == /* || "$p" == */ || "$p" == *..* ]]; then
+		return 1
+	fi
+	case "$p" in
+		install/?*) return 0 ;;
+	esac
+	[[ "$p" =~ $pool_re ]]
+}
+
+# The spellings a removed path is requested under. The edge keeps a separate copy for each spelling of an escaped name:
+# measured on the live archive, a package whose name held '+' was three copies, as written, with '%2B' and with '%2b', and
+# apt 3.2 asks for the lower-case escape. So a path is purged and read back as written, with every '+' and '~' escaped in
+# upper case, and with every one escaped in lower case. A path with neither is one spelling. The path is in the form the
+# purge writes it: '+' and '~' as they are, every other character escaped already.
+path_spellings() { # $1=path -> its spellings, one per line, sorted and without repeats
+	{
+		printf '%s\n' "$1"
+		printf '%s\n' "$1" | sed 's/+/%2B/g; s/~/%7E/g'
+		printf '%s\n' "$1" | sed 's/+/%2b/g; s/~/%7e/g'
+	} | LC_ALL=C sort -u
+}

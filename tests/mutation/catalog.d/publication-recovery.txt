@@ -48,8 +48,8 @@ recovery-run-09	scripts/publish/check-recovery-run.sh	fail "it belongs to $repo,
 recovery-run-10	scripts/publish/check-recovery-run.sh	fail "it is $status"	:	tests/publish/check-recovery-run.test.sh
 recovery-run-11	scripts/publish/check-recovery-run.sh	*) fail "it concluded with $conclusion" ;;	*) : ;;	tests/publish/check-recovery-run.test.sh
 republish-keyring-written	scripts/publish/republish-previous.sh	fail "build-keyring.sh did not write $keyring_pkg.deb"	:	tests/publish/republish-previous-index.test.sh
-rec-recover-event	scripts/verify/read-publication-record.sh	.github/workflows/recover.yml:workflow_dispatch) ;;	.github/workflows/recover.yml:workflow_dispatch_none) ;;	tests/verify/read-publication-record-recovery.test.sh
-rec-recover-branch-repo	scripts/verify/read-publication-record.sh	[ "$2" = "$REPO" ] && case	true && case	tests/verify/read-publication-record-recovery.test.sh
+rec-recover-event	scripts/verify/read-publication-record.sh	.github/workflows/recover.yml:workflow_dispatch) ;;	.github/workflows/recover.yml:workflow_dispatch_none) ;;	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+rec-recover-branch-repo	scripts/verify/read-publication-record.sh	[ "$2" = "$REPO" ] && case	true && case	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
 check-artifacts-listed	scripts/publish/check-recovery-run.sh	|| fail "cannot list the artifacts of run $id; which index it kept cannot be established"	:	tests/publish/check-recovery-run.test.sh
 check-attempt-twice	scripts/publish/check-recovery-run.sh	fail "it keeps two indexes for attempt $attempt"	:	tests/publish/check-recovery-run.test.sh
 check-no-index	scripts/publish/check-recovery-run.sh	fail "it keeps no index of any attempt (no previous-index-<attempt> artifact)"	:	tests/publish/check-recovery-run.test.sh
@@ -76,7 +76,7 @@ republish-tsv-matches	scripts/publish/republish-previous.sh	|| fail "served-inde
 keep-unkept-inrelease-missing	scripts/publish/keep-served-index.sh	served_unkept "dists/$DIST/InRelease is not in the bucket, but other files of the index are"	:	tests/publish/keep-served-index.test.sh
 keep-unkept-inrelease-download	scripts/publish/keep-served-index.sh	served_unkept "dists/$DIST/InRelease cannot be downloaded"	:	tests/publish/keep-served-index.test.sh
 republish-archs-declared	scripts/publish/republish-previous.sh	fail "publish.yml declares no ARCHITECTURES"	:	tests/publish/republish-previous-index.test.sh
-recovery-recover-404	scripts/verify/read-publication-record.sh	[ "$workflow" = recover.yml ] && case "$(cat "$work/listing-error")" in *"HTTP 404"*) true ;; *) false ;; esac; then	false; then	tests/verify/read-publication-record-recovery.test.sh
+recovery-recover-404	scripts/verify/read-publication-record.sh	[ "$workflow" = recover.yml ] && case "$(cat "$work/listing-error")" in *"HTTP 404"*) true ;; *) false ;; esac; then	false; then	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
 ofs-tab	scripts/publish/served-index-lib.sh	BEGIN { OFS = "\t" }	BEGIN { OFS = " " }	tests/publish/republish-previous.test.sh,tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
 check-commit-unusable	scripts/publish/check-recovery-run.sh	echo "::error::run $id has no usable commit" >&2; exit 1	echo "::error::run $id has no usable commit" >&2	tests/publish/check-recovery-run.test.sh
 check-main-unreadable	scripts/publish/check-recovery-run.sh	echo "::error::cannot read the commit of main in $REPO" >&2; exit 1	echo "::error::cannot read the commit of main in $REPO" >&2	tests/publish/check-recovery-run.test.sh
@@ -96,16 +96,16 @@ republish-reader-answer	scripts/publish/republish-previous.sh	|| fail "the recor
 republish-reader-failed	scripts/publish/republish-previous.sh	|| fail "the records of the publications cannot be read; nothing is published"	|| :	tests/publish/republish-previous-binding.test.sh
 republish-run-usage	scripts/publish/republish-previous.sh	[[ "$run" =~ ^[0-9]+$ ]] || usage	[[ "$run" =~ ^[0-9]+$ ]] || :	tests/publish/republish-previous-binding.test.sh
 republish-r3-serves-kept	scripts/publish/republish-previous.sh	|| fail "the archive already serves the index kept by run $run; there is nothing to recover"	|| :	tests/publish/republish-previous-binding.test.sh
-record-chain-count	scripts/verify/read-publication-record.sh	[ "$#" -eq 5 ] && [ "$3" = --self ] || {	: || {	tests/verify/read-publication-record-recovery.test.sh
-record-chain-run-id	scripts/verify/read-publication-record.sh	[[ "$chain" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record-recovery.test.sh
-record-chain-time-read	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot read the time of run $chain" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
-record-chain-time-usable	scripts/verify/read-publication-record.sh	|| { echo "::error::run $chain has no usable time: '$chain_at'" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
+record-chain-count	scripts/verify/read-publication-record.sh	[ "$#" -eq 5 ] && [ "$3" = --self ] || {	: || {	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-run-id	scripts/verify/read-publication-record.sh	[[ "$chain" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-time-read	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot read the time of run $chain" >&2; exit 1; }	|| :	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-time-usable	scripts/verify/read-publication-record.sh	|| { echo "::error::run $chain has no usable time: '$chain_at'" >&2; exit 1; }	|| :	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
 republish-bucket-unreadable	scripts/publish/republish-previous.sh	fail "cannot read the index the archive serves: $(first_line "$WORK/aws-error")"	:	tests/publish/republish-previous-binding.test.sh
 served-index-listed-other	scripts/publish/served-index-lib.sh	*) return 1 ;;	*) return 0 ;;	tests/publish/served-index-lib.test.sh
-record-chain-self	scripts/verify/read-publication-record.sh	[[ "$self" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record-recovery.test.sh
-record-chain-workflows	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot list the workflows of $REPO; what the last one served cannot be established" >&2; exit 1; }	|| :	tests/verify/read-publication-record-recovery.test.sh
-record-chain-recovery-404	scripts/verify/read-publication-record.sh	echo "::error::cannot list the runs of the recovery; what the last one served cannot be established" >&2; exit 1 ;;	: ;;	tests/verify/read-publication-record-recovery.test.sh
-record-chain-later	scripts/verify/read-publication-record.sh	echo "::error::run $later published after run $chain; recovering $chain would undo it; $advice"	:	tests/verify/read-publication-record-recovery.test.sh
+record-chain-self	scripts/verify/read-publication-record.sh	[[ "$self" =~ ^[0-9]+$ ]] ||	: ||	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-workflows	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot list the workflows of $REPO; what the last one served cannot be established" >&2; exit 1; }	|| :	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-recovery-404	scripts/verify/read-publication-record.sh	echo "::error::cannot list the runs of the recovery; what the last one served cannot be established" >&2; exit 1 ;;	: ;;	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-later	scripts/verify/read-publication-record.sh	echo "::error::run $later published after run $chain; recovering $chain would undo it; $advice"	:	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
 republish-kept-arch	scripts/publish/republish-previous.sh	*) fail "the kept index names $product with an architecture the roster does not declare: $arch" ;;	*) : ;;	tests/publish/republish-previous.test.sh
 republish-state-gone	scripts/publish/republish-previous.sh	|| fail "$state holds no state of --prepare"	|| :	tests/publish/republish-previous.test.sh
 republish-state-missing	scripts/publish/republish-previous.sh	[ -f "$deb" ] || fail "$product $version $arch is not in the state of --prepare"	[ -f "$deb" ] || :	tests/publish/republish-previous.test.sh
@@ -123,11 +123,11 @@ republish-state-dups	scripts/publish/republish-previous.sh	fail "the prepared pr
 republish-date-unsigned	scripts/publish/republish-previous.sh	fail "the index this recovery built does not verify against the archive key"	:	tests/publish/republish-previous-index.test.sh
 republish-date-not-newer	scripts/publish/republish-previous.sh	fail "the index this recovery built is not newer than the index the archive serves; nothing is uploaded: $reason"	:	tests/publish/republish-previous-index.test.sh,tests/publish/republish-previous-record.test.sh
 republish-date-identical	scripts/publish/republish-previous.sh	fail "the index this recovery built is the index the archive serves; nothing is uploaded"	:	tests/publish/republish-previous-index.test.sh
-record-run-created-order	scripts/verify/read-publication-record.sh	(.run_started_at // "-")	(.created_at // "-")	tests/verify/read-publication-record-recovery.test.sh
-record-chain-created-order	scripts/verify/read-publication-record.sh	--jq .run_started_at)"	--jq .created_at)"	tests/verify/read-publication-record-recovery.test.sh
-record-run-time-usable	scripts/verify/read-publication-record.sh	echo "::error::run $id has no usable time: '$started'; it may have published, and the archive cannot be read until it leaves the window: delete the run, or wait" >&2	:	tests/verify/read-publication-record-recovery.test.sh
-record-run-not-started	scripts/verify/read-publication-record.sh	case "$started" in -) continue ;; esac	case "$started" in -) false ;; esac	tests/verify/read-publication-record-recovery.test.sh
-record-chain-self-newest	scripts/verify/read-publication-record.sh	[ "${self:-}" != "$id" ] || continue	:	tests/verify/read-publication-record-recovery.test.sh
+record-run-created-order	scripts/verify/read-publication-record.sh	(.run_started_at // "-")	(.created_at // "-")	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-created-order	scripts/verify/read-publication-record.sh	--jq .run_started_at)"	--jq .created_at)"	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-run-time-usable	scripts/verify/read-publication-record.sh	echo "::error::run $id has no usable time: '$started'; it may have published, and the archive cannot be read until it leaves the window: delete the run, or wait" >&2	:	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-run-not-started	scripts/verify/read-publication-record.sh	case "$started" in -) continue ;; esac	case "$started" in -) false ;; esac	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
+record-chain-self-newest	scripts/verify/read-publication-record.sh	[ "${self:-}" != "$id" ] || continue	:	tests/verify/read-publication-record/read-publication-record-recovery.test.sh
 publish-record-output	scripts/publish/republish-previous.sh	[ -z "${GITHUB_OUTPUT:-}" ] || echo "record=written" >> "$GITHUB_OUTPUT"	:	tests/publish/republish-previous-record.test.sh
 publish-stale-record-removed	scripts/publish/republish-previous.sh	rm -f "$out/record/published-index"	:	tests/publish/republish-previous-record.test.sh
 publish-stop-after-usage	scripts/publish/republish-previous.sh	[ "$2" = record ] || usage	:	tests/publish/republish-previous-record.test.sh
@@ -137,3 +137,20 @@ publish-verify-usage	scripts/publish/republish-previous.sh	[ -n "$base" ] && [ -
 publish-verify-no-state	scripts/publish/republish-previous.sh	fail "--verify: $state holds no state of --prepare"	:	tests/publish/republish-previous-record.test.sh
 publish-record-write-failed	scripts/publish/republish-previous.sh	fail "the bucket was replaced by this run and no record was written: run the recovery again; its second attempt publishes the same package set under a newer index and writes the record. The reason: ${record_out//::error::/}"	:	tests/publish/republish-previous-record.test.sh
 publish-output-failed	scripts/publish/republish-previous.sh	fail "the bucket was replaced by this run and its record was written, but the workflow was not told: run the recovery again"	:	tests/publish/republish-previous-record.test.sh
+purge-shape-guard	scripts/publish/served-index-lib.sh	if [[ "$p" == *[[:cntrl:]]* || "$p" == /* || "$p" == */ || "$p" == *..* ]]; then	if false; then	tests/publish/purge-cache/purge-cache-pruned.test.sh
+purge-shape-message	scripts/publish/purge-cache.sh	which is neither install/<name> nor pool/<component>/<prefix>/<source>/<file>.deb"; exit 1; }	which is neither install/<name> nor pool/<component>/<prefix>/<source>/<file>.deb"; }	tests/publish/purge-cache/purge-cache-pruned.test.sh
+rp-removed-shape	scripts/publish/republish-previous.sh	pruned_path_ok "$f" || fail "	pruned_path_ok "$f" || : "	tests/publish/republish-previous-index.test.sh
+rp-removed-cap	scripts/publish/republish-previous.sh	-le 200 ] \	-le 0 ] \	tests/publish/republish-previous-record.test.sh
+rp-removed-200	scripts/publish/republish-previous.sh	if [ "$code" = 200 ]; then	if [ "$code" = 999 ]; then	tests/publish/republish-previous-record.test.sh
+rp-check-404	scripts/publish/republish-previous.sh	404 | 403) break ;;	404 | 403 | 200) break ;;	tests/publish/republish-previous-record.test.sh
+rp-verify-no-list	scripts/publish/republish-previous.sh	|| fail "--verify: $state holds no list	|| : "--verify: $state holds no list	tests/publish/republish-previous-record.test.sh
+rp-empty-line	scripts/publish/republish-previous.sh	echo "this recovery removed no package"	echo "nothing to purge"	tests/publish/republish-previous-record.test.sh
+
+rp-proof-budget	scripts/publish/republish-previous.sh	-lt 600 ] \	-lt 0 ] \	tests/publish/republish-previous-record.test.sh
+rp-list-source	scripts/publish/republish-previous.sh	LC_ALL=C comm -23 "$WORK/bucket-pool" "$WORK/built-pool"	LC_ALL=C comm -13 "$WORK/bucket-pool" "$WORK/built-pool"	tests/publish/republish-previous-index.test.sh
+rp-list-refused	scripts/publish/republish-previous.sh	fail "cannot list pool/ in the bucket	: "cannot list pool/ in the bucket	tests/publish/republish-previous-index.test.sh
+rp-list-control	scripts/publish/republish-previous.sh	if test("[[:cntrl:]]") then error("a key with a control character") else . end	if false then error("a key with a control character") else . end	tests/publish/republish-previous-index.test.sh
+rp-list-control-refused	scripts/publish/republish-previous.sh	|| fail "the listing of pool/ in the bucket holds a key	|| : "the listing of pool/ in the bucket holds a key	tests/publish/republish-previous-index.test.sh
+rp-spell-read-back	scripts/publish/republish-previous.sh	url="$base/$spelling"	url="$base/$path"	tests/publish/republish-previous-record.test.sh
+rp-spell-purge	scripts/publish/purge-cache.sh	path_spellings "$_spelled"; done	printf '%s\n' "$_spelled"; done	tests/publish/purge-cache/purge-cache-pruned.test.sh
+rp-spell-lib	scripts/publish/served-index-lib.sh	sed 's/+/%2b/g; s/~/%7e/g'	sed 's/+/%2B/g; s/~/%7E/g'	tests/publish/purge-cache/purge-cache-pruned.test.sh

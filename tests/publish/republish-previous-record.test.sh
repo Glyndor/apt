@@ -9,10 +9,12 @@ set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 python3 - <<'PY'
 import os
+import http.server
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 root = Path.cwd()
@@ -22,6 +24,28 @@ from republish_harness import build, sha
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
     globals().update(vars(build(work, root)))
+
+    # The public address the verify mode reads back: a local server that answers 404 unless a case says otherwise, so no
+    # case reaches the network. ANSWER maps a request path to the status the server gives it.
+    ANSWER = {}
+    SEEN = []
+
+    class Edge(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            SEEN.append(self.path)
+            self.send_response(ANSWER.get(self.path, 404))
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    edge = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Edge)
+    threading.Thread(target=edge.serve_forever, daemon=True).start()
+    LOCAL = f'http://127.0.0.1:{edge.server_address[1]}'
+    (work / 'nosleep').mkdir()
+    (work / 'nosleep/sleep').write_text('#!/bin/sh\nexit 0\n')
+    (work / 'nosleep/sleep').chmod(0o755)
 
     # --- the record of a publication is kept, and uploaded, only when the publish step says it wrote it after the bucket
     # was replaced. The steps after the replacement are stubs that fail when the case says so.
@@ -49,17 +73,35 @@ with tempfile.TemporaryDirectory() as temp:
     kept_built.write_bytes(built_at('Thu, 24 Dec 2026 10:00:00 UTC'))
     kept_record = f'2026-12-24T10:00:00Z {sha(kept_built.read_bytes())}\n'
 
-    def kept_case(label, extra=None, tamper_fn=None, tree_name=None, built=kept_built, publish_extra=None, real_write=True):
+    # The index this run builds: the same packages as the kept one, except the keyring, which the new build replaces with
+    # a new version. The old keyring is therefore the one package the recovery removes.
+    built_tsv = ''.join(
+        ('glyndor-archive-keyring\t1.0.1\tall\tpool/main/g/glyndor-archive-keyring/glyndor-archive-keyring_1.0.1_all.deb\t'
+         + '\t'.join(line.split('\t')[4:6]) + '\n') if line.split('\t')[0] == 'glyndor-archive-keyring' else line + '\n'
+        for line in tsv.splitlines())
+    # The bucket before the run: the served packages, the old keyring among them, and what a case adds.
+    def kept_bucket(extra=None):
+        objects = {line.split('\t')[3]: b'served' for line in tsv.splitlines()}
+        objects.update(extra or {})
+        return objects
+
+    def kept_case(label, extra=None, tamper_fn=None, tree_name=None, built=kept_built, publish_extra=None, real_write=True,
+                  bucket_extra=None):
         output = work / f'github-output-{label}'
         output.write_text('')
         steps_file = work / f'steps-{label}'
         steps_file.write_text('')
-        env = {'BUILT_INRELEASE': str(built), 'INDEX_NOW': '1800000000', 'GITHUB_OUTPUT': str(output),
-               'STEP_LOG': str(steps_file)}
+        packages = work / f'built-packages-{label}'
+        packages.write_bytes(stanzas(built_tsv))
+        built_pool = work / f'built-pool-{label}'
+        built_pool.write_text(''.join(line.split('\t')[3] + '\n' for line in built_tsv.splitlines()))
+        env = {'BUILT_INRELEASE': str(built), 'BUILT_PACKAGES': str(packages), 'BUILT_POOL': str(built_pool), 'INDEX_NOW': '1800000000',
+               'GITHUB_OUTPUT': str(output), 'STEP_LOG': str(steps_file)}
         env.update(extra or {})
         result, text, gh_log, case = run_case(f'kept-{label}', rows, served, served_tsv=tsv, bucket_index=served_body,
                                               env_extra=env, tree=finished_tree(tree_name or f'tree-kept-{label}', real_write),
-                                              tamper=tamper_fn, publish_extra=publish_extra)
+                                              tamper=tamper_fn, publish_extra=publish_extra, base_url=LOCAL,
+                                              bucket_files=kept_bucket(bucket_extra))
         record = case / 'out/record/published-index'
         written = record.read_text() if record.exists() else 'absent'
         return result, text, written, output.read_text(), case
@@ -89,7 +131,7 @@ with tempfile.TemporaryDirectory() as temp:
     check(result.returncode == 0 and written == kept_record and output == 'record=written\n' and stopped == [],
           '--stop-after record returns after the record and its output, and calls neither the purge nor the read-back')
     def verify_args(case):
-        return ['--verify', str(case / 'state'), '--base-url', 'https://apt.invalid', '--pubkey', str(ARCHIVE_PUB),
+        return ['--verify', str(case / 'state'), '--base-url', LOCAL, '--pubkey', str(ARCHIVE_PUB),
                 '--out', str(case / 'out')]
     def run_verify(tree, case, label, env_extra=None):
         steps_file = work / f'steps-verify-{label}'
@@ -139,6 +181,54 @@ with tempfile.TemporaryDirectory() as temp:
                                                     publish_extra=['--stop-after', 'record'])
     check(result.returncode == 1 and written == kept_record and 'the workflow was not told' in text,
           'a record written but not announced fails the run, and says the workflow was not told')
+
+    # --- the removed packages: the list is kept in the state folder, and the verify mode reads each of them back.
+    keyring_path = next(line.split('\t')[3] for line in tsv.splitlines() if line.split('\t')[0] == 'glyndor-archive-keyring')
+    result, text, written, output, case = kept_case('removed-list')
+    listed = (case / 'state/removed-pool.txt').read_text().split('\n') if (case / 'state/removed-pool.txt').exists() else None
+    check(result.returncode == 0 and listed is not None and keyring_path in listed
+          and not any(p.startswith('pool/main/p/podup') or p.startswith('pool/main/e/epistle') for p in listed if p),
+          'a --publish keeps the list of the packages it removed in the state, and the packages both indexes name are not in it: ' + repr(listed))
+    removed = [p for p in (listed or []) if p]
+    # A list with no path in it is a valid list: the verify mode says so in one line, and purges nothing.
+    result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-list')
+    check(result.returncode == 0 and 'answer 404 or 403 through' in result.stdout and steps == ['purge', 'installers', 'read-back'],
+          'verify mode reads each removed package back and answers 404 or 403, then runs the purge and the read-back')
+    (case / 'state/removed-pool.txt').write_text('')
+    result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-none')
+    check(result.returncode == 0 and 'this recovery removed no package' in result.stdout and steps == ['purge', 'installers', 'read-back'],
+          'an empty list of removed packages is valid and is said in one line')
+    (case / 'state/removed-pool.txt').unlink()
+    result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-missing')
+    check(result.returncode == 1 and 'holds no list of the packages this recovery removed' in result.stdout + result.stderr
+          and steps == [], 'verify mode refuses a state with no list of removed packages, before the purge')
+    (case / 'state/removed-pool.txt').write_text(removed[0] + '\n' if removed else '')
+    if removed:
+        ANSWER['/' + removed[0]] = 200
+        result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-200', {'PATH': f"{work / 'nosleep'}:{os.environ['PATH']}"})
+        ANSWER.clear()
+        check(result.returncode == 1 and f"{LOCAL}/{removed[0]} still answers 200" in result.stdout + result.stderr
+              and 'run the purge again' in result.stdout + result.stderr and 'read-back' not in steps,
+              'a removed package that still answers 200 fails the step, names its URL, and says to run the purge again')
+
+    # --- THE case of the bad publication: its package is in the bucket, absent from the kept index and not built. It is listed,
+    # and the read-back asks for it under its three spellings. Its name holds '+', so the three spellings differ.
+    BAD_PLUS = 'pool/main/p/podup/podup+x_9.9.9_amd64.deb'
+    result, text, written, output, case = kept_case('bad-package', bucket_extra={BAD_PLUS: b'bad publication'})
+    listed = (case / 'state/removed-pool.txt').read_text().splitlines() if (case / 'state/removed-pool.txt').exists() else None
+    check(result.returncode == 0 and listed is not None and BAD_PLUS in listed,
+          'the package a bad publication left in the bucket, which the kept index does not name, is listed for removal: ' + repr(listed))
+    SEEN.clear()
+    result, steps = run_verify(work / 'tree-kept-bad-package', case, 'bad-package')
+    asked = sorted(p for p in SEEN if 'x_9.9.9' in p)
+    check(result.returncode == 0 and asked == sorted(['/' + BAD_PLUS, '/' + BAD_PLUS.replace('+', '%2B'), '/' + BAD_PLUS.replace('+', '%2b')]),
+          'the read-back asks for the removed package under its three spellings: ' + repr(asked))
+    ANSWER['/' + BAD_PLUS.replace('+', '%2b')] = 200
+    result, steps = run_verify(work / 'tree-kept-bad-package', case, 'bad-package-200',
+                               {'PATH': f"{work / 'nosleep'}:{os.environ['PATH']}"})
+    ANSWER.clear()
+    check(result.returncode == 1 and f"{LOCAL}/pool/main/p/podup/podup%2bx_9.9.9_amd64.deb still answers 200" in result.stdout + result.stderr,
+          'one spelling of a removed package that still answers 200 fails the step, and that URL is named')
 
 print(f'{passed[0]} passed, 0 failed')
 print(f'DONE republish-previous-record.test.sh {passed[0]} 0')
