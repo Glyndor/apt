@@ -452,7 +452,7 @@ check_removed_gone() { # $1=base-url $2=the list of removed paths
 			while :; do
 				now="$(date -u +%s)"
 				[ $((now - started)) -lt 600 ] \
-					|| fail "the removed packages could not all be checked within 600 seconds; $url was not checked: run the verify step again"
+					|| fail "the removed packages could not all be checked within 600 seconds; $url was not checked: run this workflow again"
 				code="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 20 "$url" 2> /dev/null || true)"
 				case "$code" in
 					404 | 403) break ;;
@@ -460,7 +460,7 @@ check_removed_gone() { # $1=base-url $2=the list of removed paths
 				tries=$((tries + 1))
 				if [ "$tries" -ge 6 ]; then
 					if [ "$code" = 200 ]; then
-						fail "$url still answers 200 from the edge after six attempts: the bucket is already correct; run the purge again (the verify step) and check the URL answers 404 or 403"
+						fail "$url still answers 200 from the edge after six attempts: the bucket is already correct; run this workflow again and check the URL answers 404 or 403"
 					fi
 					fail "$url answers ${code:-no status} after six attempts, not 404 or 403; the removed package could not be checked"
 				fi
@@ -482,9 +482,9 @@ verify_state() {
 	if [ -s "$state/removed-pool.txt" ]; then
 		echo "purging the $(wc -l < "$state/removed-pool.txt") package(s) this recovery removed"
 	else
-		echo "this recovery removed no package"
+		echo "this recovery removed no package; everything under pool/ is purged all the same"
 	fi
-	PRUNED_PATHS="$state/removed-pool.txt" "$ROOT/scripts/publish/purge-cache.sh" "$base" "$out/public" 300
+	PRUNED_PATHS="$state/removed-pool.txt" PURGE_PREFIX=pool/ "$ROOT/scripts/publish/purge-cache.sh" "$base" "$out/public" 300
 	check_removed_gone "$base" "$state/removed-pool.txt"
 	(cd "$out" && "$ROOT/scripts/verify/verify-installers.sh" "$base" public/install "${names[@]}")
 	"$ROOT/scripts/verify/verify-published.sh" "$base" "$pubkey" 6 10 600 "$(sha_of "$out/public/dists/stable/InRelease")"

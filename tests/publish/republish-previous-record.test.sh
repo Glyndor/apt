@@ -58,7 +58,9 @@ with tempfile.TemporaryDirectory() as temp:
         # Each step names itself in STEP_LOG, when a case gives one, so a case can say which steps ran.
         stub('scripts/build/build-installers.sh', 'exit 0\n')
         stub('scripts/publish/sync-archive.sh', 'exit 0\n')
+        # The prefix the purge is asked for is recorded on its own line, in PREFIX_LOG, so the step lists above stay as they are.
         stub('scripts/publish/purge-cache.sh', 'echo purge >> "${STEP_LOG:-/dev/null}"\n'
+             'echo "prefix=${PURGE_PREFIX-unset}" >> "${PREFIX_LOG:-/dev/null}"\n'
              '[ -z "${PURGE_FAIL:-}" ] || { echo "purge failed" >&2; exit 1; }\n')
         stub('scripts/verify/verify-installers.sh', 'echo installers >> "${STEP_LOG:-/dev/null}"\n'
              '[ -z "${INSTALLERS_FAIL:-}" ] || { echo "installers failed" >&2; exit 1; }\n')
@@ -96,7 +98,7 @@ with tempfile.TemporaryDirectory() as temp:
         built_pool = work / f'built-pool-{label}'
         built_pool.write_text(''.join(line.split('\t')[3] + '\n' for line in built_tsv.splitlines()))
         env = {'BUILT_INRELEASE': str(built), 'BUILT_PACKAGES': str(packages), 'BUILT_POOL': str(built_pool), 'INDEX_NOW': '1800000000',
-               'GITHUB_OUTPUT': str(output), 'STEP_LOG': str(steps_file)}
+               'GITHUB_OUTPUT': str(output), 'STEP_LOG': str(steps_file), 'PREFIX_LOG': str(work / f'prefix-{label}')}
         env.update(extra or {})
         result, text, gh_log, case = run_case(f'kept-{label}', rows, served, served_tsv=tsv, bucket_index=served_body,
                                               env_extra=env, tree=finished_tree(tree_name or f'tree-kept-{label}', real_write),
@@ -136,7 +138,7 @@ with tempfile.TemporaryDirectory() as temp:
     def run_verify(tree, case, label, env_extra=None):
         steps_file = work / f'steps-verify-{label}'
         steps_file.write_text('')
-        env = dict(os.environ, STEP_LOG=str(steps_file))
+        env = dict(os.environ, STEP_LOG=str(steps_file), PREFIX_LOG=str(work / f'prefix-verify-{label}'))
         env.update(env_extra or {})
         result = subprocess.run(['bash', str(tree / 'scripts/publish/republish-previous.sh'), *verify_args(case)],
                                 cwd=tree, env=env, capture_output=True, text=True)
@@ -190,14 +192,25 @@ with tempfile.TemporaryDirectory() as temp:
           and not any(p.startswith('pool/main/p/podup') or p.startswith('pool/main/e/epistle') for p in listed if p),
           'a --publish keeps the list of the packages it removed in the state, and the packages both indexes name are not in it: ' + repr(listed))
     removed = [p for p in (listed or []) if p]
+    def prefix_seen(label):
+        path = work / f'prefix-{label}'
+        return path.read_text().split() if path.exists() else None
+    # The publish mode runs the same purge, and asks it for the whole of pool/ with the list it was given.
+    check(prefix_seen('removed-list') == ['prefix=pool/'],
+          'a --publish with removed packages asks the purge for the whole of pool/: ' + repr(prefix_seen('removed-list')))
     # A list with no path in it is a valid list: the verify mode says so in one line, and purges nothing.
     result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-list')
     check(result.returncode == 0 and 'answer 404 or 403 through' in result.stdout and steps == ['purge', 'installers', 'read-back'],
           'verify mode reads each removed package back and answers 404 or 403, then runs the purge and the read-back')
+    check(prefix_seen('verify-removed-list') == ['prefix=pool/'],
+          'verify mode asks the purge for the whole of pool/ with a list of removed packages: ' + repr(prefix_seen('verify-removed-list')))
     (case / 'state/removed-pool.txt').write_text('')
     result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-none')
-    check(result.returncode == 0 and 'this recovery removed no package' in result.stdout and steps == ['purge', 'installers', 'read-back'],
-          'an empty list of removed packages is valid and is said in one line')
+    check(result.returncode == 0 and 'this recovery removed no package; everything under pool/ is purged all the same' in result.stdout
+          and steps == ['purge', 'installers', 'read-back'],
+          'an empty list of removed packages is valid and is said in one line, with the whole of pool/ purged all the same')
+    check(prefix_seen('verify-removed-none') == ['prefix=pool/'],
+          'verify mode asks the purge for the whole of pool/ with an empty list of removed packages: ' + repr(prefix_seen('verify-removed-none')))
     (case / 'state/removed-pool.txt').unlink()
     result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-missing')
     check(result.returncode == 1 and 'holds no list of the packages this recovery removed' in result.stdout + result.stderr
@@ -208,8 +221,8 @@ with tempfile.TemporaryDirectory() as temp:
         result, steps = run_verify(work / 'tree-kept-removed-list', case, 'removed-200', {'PATH': f"{work / 'nosleep'}:{os.environ['PATH']}"})
         ANSWER.clear()
         check(result.returncode == 1 and f"{LOCAL}/{removed[0]} still answers 200" in result.stdout + result.stderr
-              and 'run the purge again' in result.stdout + result.stderr and 'read-back' not in steps,
-              'a removed package that still answers 200 fails the step, names its URL, and says to run the purge again')
+              and 'run this workflow again' in result.stdout + result.stderr and 'read-back' not in steps,
+              'a removed package that still answers 200 fails the step, names its URL, and says to run this workflow again')
 
     # --- THE case of the bad publication: its package is in the bucket, absent from the kept index and not built. It is listed,
     # and the read-back asks for it under its three spellings. Its name holds '+', so the three spellings differ.

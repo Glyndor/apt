@@ -34,6 +34,11 @@
 # does, because a removed file is by definition not in it. They still have to
 # be purged: the edge holds an installer for a day and a package for a year, so
 # deleting the object from the bucket does not make the edge forget it.
+#
+# PURGE_PREFIX, when it is pool/, purges everything under pool/ in one request
+# that goes before every other group, so a copy the list does not name is
+# cleared too. It is the only value accepted: any other is refused before the
+# first request. Unset or empty, nothing changes.
 set -euo pipefail
 
 ARCHIVE_URL="${1:-}"
@@ -202,6 +207,15 @@ if [ -n "${PRUNED_PATHS:-}" ]; then
 	done <<< "$pruned_paths"
 fi
 
+# The whole pool/ prefix, for a run that asks for it (republish-previous.sh does, to clear the edge of the packages a repeated
+# run no longer lists). It is read next to PRUNED_PATHS and refused unless it is exactly pool/, so no other prefix can reach
+# the purge API.
+PURGE_PREFIX="${PURGE_PREFIX:-}"
+if [ -n "$PURGE_PREFIX" ] && [ "$PURGE_PREFIX" != "pool/" ]; then
+	echo "::error::the prefix to purge is '$PURGE_PREFIX', and only pool/ is known to this step"
+	exit 1
+fi
+
 # And the files the publish writes to the root of the archive. Derived for the
 # same reason the three lists above are. This one was named by hand, and it
 # stopped matching what is served the moment the publish started putting a
@@ -331,6 +345,71 @@ budget_stop() { # $1=group label $2=batch number $3=before|on $4=curl exit (opti
 	exit 1
 }
 
+# One request to the Cloudflare purge API, and the judgement of its answer. $1 is the JSON body, $2 the group label for the
+# error message, so a failure says which half stopped, and $3 the batch number, which the same message names.
+purge_request() { # $1=JSON body $2=label $3=batch number
+	local body="$1" _batch="$3" _rc _left _max _connect _delay resp
+	_rc=0
+	# The time left, read when this request is sent: every deadline below is computed from it.
+	_left="$(remaining)"
+
+	# Bound this curl: without a deadline a hung purge would leave a fresh
+	# archive behind a stale edge cache with the job wedged rather than
+	# failed, because the step runs after the sync has already landed:
+	# every step of the publish reports success, the new Packages pairs
+	# with the previous InRelease the cache keeps serving, and CI does not
+	# turn red.
+	#
+	# Every deadline below is the time that is LEFT, not a fixed number:
+	# --max-time bounds one attempt, --retry-max-time bounds the whole
+	# retry sequence, and the delay between two attempts cannot outlast
+	# the budget either. A fixed --max-time 300 with curl's own retries
+	# is four attempts of five minutes each, which is how this step used
+	# to cost more than the job it runs in.
+	#
+	# The deadlines are expanded unquoted because each of them is an
+	# integer this script computed or validated above. --max-time is
+	# the one that has to be: the repository's own "every curl carries
+	# --max-time" gate reads a deadline as that flag followed by a
+	# number or a variable, and a quoted expansion is not a shape it
+	# recognises.
+	_max=$(( _left < TRANSFER_MAX ? _left : TRANSFER_MAX ))
+	_connect=$(( _left < CONNECT_MAX ? _left : CONNECT_MAX ))
+	_delay=$(( _left < RETRY_DELAY ? _left : RETRY_DELAY ))
+
+	resp="$(curl -sS --retry 3 --retry-all-errors --retry-delay "$_delay" \
+		--retry-max-time "$_left" -X POST \
+		--connect-timeout "$_connect" --max-time $_max \
+		"$CF_API_BASE/zones/$CF_ZONE/purge_cache" \
+		-H @"$hdr" \
+		-H "Content-Type: application/json" \
+		--data "$body" 2> "$work/curl.err")" || _rc=$?
+
+	if [ "$_rc" -ne 0 ]; then
+		# The budget is measured again here rather than assumed: the
+		# request can fail for its own reasons with time to spare, and
+		# the two need different words.
+		if [ "$(remaining)" -le 0 ]; then
+			budget_stop "$2" "$_batch" "on" "$_rc"
+		fi
+		echo "::error::Cloudflare purge failed on $2 batch $_batch: curl exited with $_rc: $(cat "$work/curl.err")$(unpurged_note "$2")"
+		warn_indices_not_purged
+		warn_pruned_not_purged
+		exit 1
+	fi
+
+	# jq -e parses the actual JSON structure instead of grep matching the raw
+	# response text, which a `"success":true` embedded in an unrelated field
+	# (or a differently formatted but still successful response) could fool
+	# either way.
+	echo "$resp" | jq -e '.success == true' >/dev/null || {
+		echo "::error::Cloudflare purge failed on $2 batch $_batch: $resp$(unpurged_note "$2")"
+		warn_indices_not_purged
+		warn_pruned_not_purged
+		exit 1
+	}
+}
+
 # Purge one file's worth of URLs in BATCH_SIZE-sized requests. $2 names the
 # group for the error message, so a failure says which half stopped.
 purge_file() { # $1=path $2=label
@@ -350,67 +429,36 @@ purge_file() { # $1=path $2=label
 		body="$(sed -n "$((_sent + 1)),$((_sent + BATCH_SIZE))p" "$1" \
 			| jq -R . | jq -sc '{files: .}')"
 
-		# Bound this curl: without a deadline a hung purge would leave a fresh
-		# archive behind a stale edge cache with the job wedged rather than
-		# failed, because the step runs after the sync has already landed:
-		# every step of the publish reports success, the new Packages pairs
-		# with the previous InRelease the cache keeps serving, and CI does not
-		# turn red.
-		#
-		# Every deadline below is the time that is LEFT, not a fixed number:
-		# --max-time bounds one attempt, --retry-max-time bounds the whole
-		# retry sequence, and the delay between two attempts cannot outlast
-		# the budget either. A fixed --max-time 300 with curl's own retries
-		# is four attempts of five minutes each, which is how this step used
-		# to cost more than the job it runs in.
-		#
-		# The deadlines are expanded unquoted because each of them is an
-		# integer this script computed or validated above. --max-time is
-		# the one that has to be: the repository's own "every curl carries
-		# --max-time" gate reads a deadline as that flag followed by a
-		# number or a variable, and a quoted expansion is not a shape it
-		# recognises.
-		_max=$(( _left < TRANSFER_MAX ? _left : TRANSFER_MAX ))
-		_connect=$(( _left < CONNECT_MAX ? _left : CONNECT_MAX ))
-		_delay=$(( _left < RETRY_DELAY ? _left : RETRY_DELAY ))
-
-		_rc=0
-		resp="$(curl -sS --retry 3 --retry-all-errors --retry-delay "$_delay" \
-			--retry-max-time "$_left" -X POST \
-			--connect-timeout "$_connect" --max-time $_max \
-			"$CF_API_BASE/zones/$CF_ZONE/purge_cache" \
-			-H @"$hdr" \
-			-H "Content-Type: application/json" \
-			--data "$body" 2> "$work/curl.err")" || _rc=$?
-
-		if [ "$_rc" -ne 0 ]; then
-			# The budget is measured again here rather than assumed: the
-			# request can fail for its own reasons with time to spare, and
-			# the two need different words.
-			if [ "$(remaining)" -le 0 ]; then
-				budget_stop "$2" "$_batch" "on" "$_rc"
-			fi
-			echo "::error::Cloudflare purge failed on $2 batch $_batch: curl exited with $_rc: $(cat "$work/curl.err")$(unpurged_note "$2")"
-			warn_indices_not_purged
-			warn_pruned_not_purged
-			exit 1
-		fi
-
-		# jq -e parses the actual JSON structure instead of grep matching the raw
-		# response text, which a `"success":true` embedded in an unrelated field
-		# (or a differently formatted but still successful response) could fool
-		# either way.
-		echo "$resp" | jq -e '.success == true' >/dev/null || {
-			echo "::error::Cloudflare purge failed on $2 batch $_batch: $resp$(unpurged_note "$2")"
-			warn_indices_not_purged
-			warn_pruned_not_purged
-			exit 1
-		}
+		purge_request "$body" "$2" "$_batch"
 
 		_sent=$((_sent + BATCH_SIZE))
 		batches=$((batches + 1))
 	done
 }
+
+# The whole pool/ prefix, when the run asks for it. A list of removed packages is only complete on the run that removes them:
+# a repeated run finds the bucket clean and its list empty, so it would purge nothing while the edge keeps the package for up
+# to a year. The prefix is what clears the edge then, under every spelling, so it goes before every other group.
+purge_prefix() {
+	local _batch=$((batches + 1)) _host="${ARCHIVE_URL#*://}" body
+	# A prefix has no URLs to count, so the note about what was not purged stays empty for it.
+	_count=0
+	_sent=0
+	_host="${_host%/}"
+	if [ "$(remaining)" -le 0 ]; then
+		budget_stop "pool prefix" "$_batch" "before"
+	fi
+	body="$(jq -nc --arg prefix "$_host/pool/" '{prefixes: [$prefix]}')"
+	purge_request "$body" "pool prefix" "$_batch"
+	batches=$((batches + 1))
+	echo "purged everything under $_host/pool/ from the edge"
+}
+
+# The prefix goes before every group, the content one included, so a failure in it leaves the indices unpurged as any
+# other group's failure does.
+if [ -n "$PURGE_PREFIX" ]; then
+	purge_prefix
+fi
 
 # Content first: a failure here leaves the old indices in place, pointing at
 # files that are still there. Indices last and in one request, so they never

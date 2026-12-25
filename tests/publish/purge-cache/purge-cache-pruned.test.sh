@@ -272,6 +272,78 @@ with tempfile.TemporaryDirectory() as temp:
           and len(batches) == -(-len(content) // 30) + -(-len(index) // 30),
           f'200 names with + are 600 URLs, in requests of thirty: {len(pool_urls)} package URLs in {len(batches)} requests')
 
+    # --- PURGE_PREFIX: the whole of pool/ is asked for in one request of its own, before every other group. The shared curl
+    # fixture answers only the requests that name files, so a wrapper in a folder of its own answers the prefix request and
+    # hands every other request to the fixture. The wrapper records each body as it was sent, in BODIES.
+    prefix_bin = work / 'prefixbin'
+    prefix_bin.mkdir()
+    (prefix_bin / 'sleep').write_text('#!/bin/sh\n')
+    (prefix_bin / 'sleep').chmod(0o755)
+    FIXTURE = root / 'tests/fixtures/publish/curl.py'
+    (prefix_bin / 'curl').write_text(
+        '#!/usr/bin/env python3\n'
+        'import json, os, subprocess, sys\n'
+        'from pathlib import Path\n'
+        'args = sys.argv[1:]\n'
+        'body = args[args.index("--data") + 1]\n'
+        'with Path(os.environ["BODIES"]).open("a") as out:\n'
+        '    out.write(body + "\\n")\n'
+        'if "prefixes" in json.loads(body):\n'
+        '    ok = not os.environ.get("FAIL_PREFIX")\n'
+        '    print(json.dumps({"success": ok, "errors": [] if ok else [{"message": "injected prefix failure"}]}))\n'
+        '    sys.exit(0)\n'
+        f'sys.exit(subprocess.run([sys.executable, {str(FIXTURE)!r}] + args).returncode)\n')
+    (prefix_bin / 'curl').chmod(0o755)
+    PREFIXED = '{"prefixes":["apt.invalid/pool/"]}'
+    listed = 'pool/main/p/podup/podup_1.2.3_amd64.deb'
+
+    def bodies():
+        path = work / 'bodies'
+        return path.read_text().splitlines() if path.exists() else []
+
+    def prefix_run(listing, prefix=None, **overrides):
+        for name in ('purges', 'bodies'):
+            (work / name).unlink(missing_ok=True)
+        journal.write_text(listing)
+        base = {key: value for key, value in env.items() if key != 'PURGE_PREFIX'}
+        if prefix is not None:
+            base['PURGE_PREFIX'] = prefix
+        base.update(PATH=str(prefix_bin) + ':' + env['PATH'], BODIES=str(work / 'bodies'))
+        base.update(overrides)
+        return subprocess.run(['bash', '-e', '-c', purge['run']], cwd=work, env=base, capture_output=True, text=True)
+
+    fresh()
+    result = prefix_run(listed + '\n', 'pool/')
+    sent = bodies()
+    check(result.returncode == 0 and sent[:1] == [PREFIXED] and len(sent) > 1 and all('files' in json.loads(b) for b in sent[1:]),
+          'with PURGE_PREFIX=pool/ the first request is the prefix one, exactly ' + PREFIXED + ', and every other names files: ' + repr(sent[:2]) + result.stderr)
+    check('purged everything under apt.invalid/pool/ from the edge' in result.stdout,
+          'a prefix request that worked is said in one line: ' + result.stdout[-200:])
+    count = re.search(r'in (\d+) request\(s\)', result.stdout)
+    check(count is not None and int(count.group(1)) == len(sent),
+          'the prefix request is counted as a batch in the final count, ' + str(len(sent)) + ' requests sent: ' + (count.group(0) if count else 'no count'))
+    for label, value in (('unset', None), ('empty', '')):
+        fresh()
+        result = prefix_run(listed + '\n', value)
+        check(result.returncode == 0 and not any('prefixes' in b for b in bodies()) and 'purged everything' not in result.stdout,
+              f'a PURGE_PREFIX that is {label} sends no prefix request: ' + result.stderr)
+    for value in ('pool', '/pool/', 'dists/', 'pool/../', '*'):
+        fresh()
+        result = prefix_run(listed + '\n', value)
+        check(result.returncode != 0 and f"::error::the prefix to purge is '{value}', and only pool/ is known to this step" in result.stdout + result.stderr
+              and bodies() == [] and not records('purges'),
+              f'PURGE_PREFIX={value!r} is refused before any request: ' + result.stdout + result.stderr)
+    fresh()
+    result = prefix_run(listed + '\n', 'pool/', FAIL_PREFIX='1')
+    check(result.returncode != 0 and bodies() == [PREFIXED] and not records('purges')
+          and 'failed on pool prefix batch 1' in result.stdout + result.stderr
+          and 'the indices were not purged' in result.stdout and 'Cloudflare cache purged,' not in result.stdout,
+          'a prefix request the API refuses fails the step before any files request, with the two warnings: ' + result.stdout[-300:] + result.stderr)
+    fresh()
+    result = prefix_run(listed + '\n', 'pool/', ARCHIVE_URL='https://apt.invalid/')
+    check(result.returncode == 0 and bodies()[:1] == [PREFIXED],
+          'an ARCHIVE_URL with a trailing slash gives one slash in the prefix: ' + repr(bodies()[:1]) + result.stderr)
+
 print(f'{passed} passed, 0 failed')
 print(f'DONE purge-cache-pruned.test.sh {passed} 0')
 PY

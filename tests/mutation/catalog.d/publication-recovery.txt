@@ -144,7 +144,7 @@ rp-removed-cap	scripts/publish/republish-previous.sh	-le 200 ] \	-le 0 ] \	tests
 rp-removed-200	scripts/publish/republish-previous.sh	if [ "$code" = 200 ]; then	if [ "$code" = 999 ]; then	tests/publish/republish-previous-record.test.sh
 rp-check-404	scripts/publish/republish-previous.sh	404 | 403) break ;;	404 | 403 | 200) break ;;	tests/publish/republish-previous-record.test.sh
 rp-verify-no-list	scripts/publish/republish-previous.sh	|| fail "--verify: $state holds no list	|| : "--verify: $state holds no list	tests/publish/republish-previous-record.test.sh
-rp-empty-line	scripts/publish/republish-previous.sh	echo "this recovery removed no package"	echo "nothing to purge"	tests/publish/republish-previous-record.test.sh
+rp-empty-line	scripts/publish/republish-previous.sh	echo "this recovery removed no package; everything under pool/ is purged all the same"	echo "nothing to purge"	tests/publish/republish-previous-record.test.sh
 
 rp-proof-budget	scripts/publish/republish-previous.sh	-lt 600 ] \	-lt 0 ] \	tests/publish/republish-previous-record.test.sh
 rp-list-source	scripts/publish/republish-previous.sh	LC_ALL=C comm -23 "$WORK/bucket-pool" "$WORK/built-pool"	LC_ALL=C comm -13 "$WORK/bucket-pool" "$WORK/built-pool"	tests/publish/republish-previous-index.test.sh
@@ -154,3 +154,6 @@ rp-list-control-refused	scripts/publish/republish-previous.sh	|| fail "the listi
 rp-spell-read-back	scripts/publish/republish-previous.sh	url="$base/$spelling"	url="$base/$path"	tests/publish/republish-previous-record.test.sh
 rp-spell-purge	scripts/publish/purge-cache.sh	path_spellings "$_spelled"; done	printf '%s\n' "$_spelled"; done	tests/publish/purge-cache/purge-cache-pruned.test.sh
 rp-spell-lib	scripts/publish/served-index-lib.sh	sed 's/+/%2b/g; s/~/%7e/g'	sed 's/+/%2B/g; s/~/%7E/g'	tests/publish/purge-cache/purge-cache-pruned.test.sh
+pp-guard	scripts/publish/purge-cache.sh	if [ -n "$PURGE_PREFIX" ] && [ "$PURGE_PREFIX" != "pool/" ]; then	if false; then	tests/publish/purge-cache/purge-cache-pruned.test.sh
+pp-request	scripts/publish/purge-cache.sh	purge_request "$body" "pool prefix" "$_batch"	:	tests/publish/purge-cache/purge-cache-pruned.test.sh
+pp-verify	scripts/publish/republish-previous.sh	PURGE_PREFIX=pool/ "$ROOT/scripts/publish/purge-cache.sh"	"$ROOT/scripts/publish/purge-cache.sh"	tests/publish/republish-previous-record.test.sh
