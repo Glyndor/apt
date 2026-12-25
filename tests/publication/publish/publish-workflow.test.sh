@@ -259,6 +259,105 @@ check "the control: a dpkg-deb in an earlier step is reported" "1" \
 	"$(opens_before_verify "$WORK_OB/planted.yml" | grep -c '^Download the latest .deb of each product: the step itself$')"
 rm -rf "$WORK_OB"
 
+# --- the previous index is kept before anything is replaced -----------------
+#
+# recover.yml publishes the previous package set again, from the index this
+# step keeps. So the keep runs before the upload, reads the bucket with the R2
+# credentials, and leaves an artifact that each run keeps for 14 days, with no
+# overwrite: a later run must not replace the index a recovery may need.
+#
+# Every rule is also checked against a planted copy of the workflow that breaks
+# it, so a rule that stopped reading the file would be shown to fail.
+
+# The whole step whose lines contain <text>: from its "- " line to the next step.
+kept_step() { # <workflow> <text>
+	awk -v pat="$2" '
+		function emit() { if (index(block, pat) > 0) printf "%s", block; block = "" }
+		/^      - / { emit() }
+		{ block = block $0 "\n" }
+		END { emit() }
+	' "$1"
+}
+
+# Line of the first step whose name contains <text>.
+named_step_line() { # <workflow> <text>
+	awk -v p="$2" '/^      - name:/ && index($0, p) { print NR; exit }' "$1"
+}
+
+keep_rule() { # <rule> <workflow> -> 1 when the rule holds in that workflow
+	local keep upload n
+	keep="$(kept_step "$2" 'Keep the index this publication')"
+	upload="$(kept_step "$2" 'name: previous-index')"
+	case "$1" in
+		runs)
+			# shellcheck disable=SC2016 # the pattern is the workflow's own text, not an expansion
+			case "$keep" in *'./scripts/publish/keep-served-index.sh "$RUNNER_TEMP/previous-index"'*) echo 1 ;; *) echo 0 ;; esac ;;
+		before)
+			before "$(named_step_line "$2" 'Keep the index this publication')" "$(named_step_line "$2" 'Publish to R2')" ;;
+		artifact)
+			case "$upload" in *'uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2'*) echo 1 ;; *) echo 0 ;; esac ;;
+		attempt)
+			# shellcheck disable=SC2016 # the pattern is the workflow's own text, not an expansion
+			case "$upload" in *'name: previous-index-${{ github.run_attempt }}'*) echo 1 ;; *) echo 0 ;; esac ;;
+		path)
+			# shellcheck disable=SC2016 # the pattern is the workflow's own text, not an expansion
+			case "$upload" in *'path: ${{ runner.temp }}/previous-index'*) echo 1 ;; *) echo 0 ;; esac ;;
+		retention)
+			n="$(printf '%s\n' "$upload" | grep -cE '^[[:space:]]+retention-days: 14$')"
+			[ "$n" -eq 1 ] && echo 1 || echo 0 ;;
+		no_overwrite)
+			n="$(printf '%s\n' "$upload" | grep -cE '^[[:space:]]+overwrite:')"
+			[ "$n" -eq 0 ] && echo 1 || echo 0 ;;
+		credentials)
+			n="$(printf '%s\n' "$keep" | grep -cE 'secrets\.GLYNDOR_APT_R2_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|ENDPOINT) \}\}')"
+			[ "$n" -eq 3 ] && echo 1 || echo 0 ;;
+	esac
+}
+
+RULES="runs before artifact attempt path retention no_overwrite credentials"
+for rule in $RULES; do
+	check "the previous-index keep holds: $rule" "1" "$(keep_rule "$rule" "$WF")"
+done
+
+WORK_KEEP="$(mktemp -d)"
+python3 -I - "$WF" "$WORK_KEEP" <<'PY' && planted=1 || planted=0
+import os
+import sys
+
+text = open(sys.argv[1]).read()
+out = sys.argv[2]
+
+
+def plant(rule, old, new):
+    assert text.count(old) == 1, (rule, text.count(old))
+    open(os.path.join(out, rule + '.yml'), 'w').write(text.replace(old, new))
+
+
+plant('runs', 'run: ./scripts/publish/keep-served-index.sh "$RUNNER_TEMP/previous-index"', 'run: :')
+plant('artifact', 'uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n'
+      '        with:\n          # One name per attempt',
+      'uses: actions/upload-artifact@v7\n        with:\n          # One name per attempt')
+plant('attempt', 'name: previous-index-${{ github.run_attempt }}', 'name: previous-index')
+plant('path', 'path: ${{ runner.temp }}/previous-index', 'path: ${{ runner.temp }}/elsewhere')
+plant('retention', 'retention-days: 14\n          # No overwrite', 'retention-days: 30\n          # No overwrite')
+plant('no_overwrite', '# No overwrite: every run keeps its own previous index.', 'overwrite: true')
+plant('credentials', '          AWS_ENDPOINT_URL: ${{ secrets.GLYNDOR_APT_R2_ENDPOINT }}\n'
+      '          AWS_DEFAULT_REGION: auto\n        run: ./scripts/publish/keep-served-index.sh',
+      '          AWS_DEFAULT_REGION: auto\n        run: ./scripts/publish/keep-served-index.sh')
+start = text.index('      # Before anything is uploaded')
+end = text.index('      - name: Publish to R2\n')
+anchor = '      - name: Purge Cloudflare cache'
+assert start < end and text.count(anchor) == 1
+block = text[start:end]
+moved = (text[:start] + text[end:]).replace(anchor, block + anchor)
+open(os.path.join(out, 'before.yml'), 'w').write(moved)
+PY
+check "the planted copies of the workflow are made" "1" "$planted"
+for rule in $RULES; do
+	check "a planted copy that breaks the keep is refused: $rule" "0" "$(keep_rule "$rule" "$WORK_KEEP/$rule.yml")"
+done
+rm -rf "$WORK_KEEP"
+
 echo "$pass passed, $fail failed"
 printf 'DONE %s %d %d\n' "${BASH_SOURCE[0]##*/}" "$pass" "$fail"
 [ "$fail" -eq 0 ]

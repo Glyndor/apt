@@ -1,9 +1,11 @@
 # What the sweep of each fragment of the catalogue costs on a GitHub runner, and how many entries it had then.
 # One line per file of the catalogue: <file> TAB <entries> TAB <seconds> TAB <where it comes from>.
-# tests/ci/policy/mutation-sweep-is-split-and-bounded.test.sh holds the bound of each fragment in
+# tests/ci/policy/mutation-workflow.test.sh holds the bound of each fragment in
 # mutation.yml to these figures, scaled to the entries the file has now, with a half on top. Replace an
 # `estimated` line by the time the run prints when the fragment has run on a runner.
-tests/mutation/catalog.txt	384	2035	estimated from the scheduled sweep of 2026-11-23 (run 45199149607): 3618 seconds over about 690 entries, scaled to 384 entries
+tests/mutation/catalog.txt	252	1729	measured on run 51751314921 (2026-12-25): 836 s for the 239 entries it reached, 568 s before the first, and 325 s for the 13 it never reached (25 s each)
+tests/mutation/catalog.d/verification.txt	89	1779	measured on run 51751314921 (2026-12-25): 1161 s for the 87 entries it reached, 568 s before the first, and 50 s for the 2 it never reached (25 s each)
+tests/mutation/catalog.d/release-and-install.txt	62	1311	measured on run 51751314921 (2026-12-25): 743 s for the 62 entries, all of them reached, and 568 s before the first entry, counted in full
 tests/mutation/catalog.d/callers.txt	73	387	estimated from the scheduled sweep of 2026-11-23 (run 45199149607): 3618 seconds over about 690 entries, scaled to 73 entries
 tests/mutation/catalog.d/hygiene.txt	54	286	estimated from the scheduled sweep of 2026-11-23 (run 45199149607): 3618 seconds over about 690 entries, scaled to 54 entries
 tests/mutation/catalog.d/instrument.txt	16	85	estimated from the scheduled sweep of 2026-11-23 (run 45199149607): 3618 seconds over about 690 entries, scaled to 16 entries
@@ -17,3 +19,4 @@ tests/mutation/catalog.d/unpublished-release.txt	23	138	estimated at six seconds
 tests/mutation/catalog.d/scheduled-retry.txt	20	44	measured locally on 2026-12-23: the fragment alone through run-mutations.sh on a copy of the working tree, 44 seconds for 20 entries (not yet on a runner; replace it by the runner's time)
 tests/mutation/catalog.d/key-expiry.txt	8	6	measured locally on 2026-12-23: the fragment alone through run-mutations.sh on a copy of the working tree, 6 seconds for 8 entries (not yet on a runner; replace it by the runner's time)
 tests/mutation/catalog.d/dependabot-merge.txt	69	726	estimated from the time of the two suites on a workstation, to be replaced by the time the run prints
+tests/mutation/catalog.d/publication-recovery.txt	120	472	estimated from the scheduled sweep of 2026-11-23 (run 45199149607): 3618 seconds over about 690 entries, scaled to 110 entries; the 79-entry local run took 214 seconds on a development machine, not a runner

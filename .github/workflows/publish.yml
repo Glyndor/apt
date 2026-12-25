@@ -142,8 +142,9 @@ jobs:
           # the served archive. Each product also gets its own directory, so its
           # assets can be verified against its own name below rather than
           # trusted on signature alone.
-          MAX_DEB_BYTES=$((300 * 1024 * 1024))
-          MAX_SIG_BYTES=4096
+          # The caps are defined once, in scripts/publish/asset-caps.sh, which the recovery reads too.
+          # shellcheck disable=SC1091 # the caps of the release assets, sourced from this repository
+          . scripts/publish/asset-caps.sh
           for spec in $PRODUCTS; do
             # "<repo>" or "<repo>:<arch>,<arch>". A bare entry means every
             # architecture the archive serves.
@@ -517,6 +518,26 @@ jobs:
           done
           # shellcheck disable=SC2086
           ./scripts/build/build-installers.sh public/install $installers
+
+      # Before anything is uploaded: the index this publication is about to replace, kept so that a recovery
+      # (recover.yml) can publish the same package set again. It only reads the bucket.
+      - name: Keep the index this publication is about to replace
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.GLYNDOR_APT_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.GLYNDOR_APT_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ secrets.GLYNDOR_APT_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+        run: ./scripts/publish/keep-served-index.sh "$RUNNER_TEMP/previous-index"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # One name per attempt of the run: a run that is run again keeps its own index and does not replace the one
+          # an earlier attempt kept. The recovery reads the lowest attempt (check-recovery-run.sh).
+          name: previous-index-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/previous-index
+          if-no-files-found: error
+          # How long the index a publication replaced can still be recovered from (recover.yml).
+          retention-days: 14
+          # No overwrite: every run keeps its own previous index.
 
       - name: Publish to R2
         env:

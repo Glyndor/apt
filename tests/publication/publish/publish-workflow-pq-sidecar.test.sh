@@ -100,7 +100,9 @@ run_step() { # $1=step file $2=assets text -> stdout+stderr; the tree is left in
 	printf 'v1.0.0\n' > "$WORK/tag"
 	printf '%s\n' "$2" > "$WORK/assets"
 	: > "$WORK/calls"
-	rm -rf "${WORK:?}/run"; mkdir -p "$WORK/run"
+	rm -rf "${WORK:?}/run"; mkdir -p "$WORK/run/scripts/publish"
+	# The step sources the byte caps of the releases from the repository, as it does in the checkout.
+	cp "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/publish/asset-caps.sh" "$WORK/run/scripts/publish/"
 	(cd "$WORK/run" && PRODUCTS=podup ARCHITECTURES="amd64 arm64" GH_TOKEN=x PATH="$WORK:$PATH" bash "$1" 2>&1)
 }
 downloads() { grep -c '^call release download' "$WORK/calls" || true; }

@@ -2,6 +2,7 @@
 # Exercise the shipped sync and purge steps against a readable local origin/edge.
 # No credentials, sockets or real AWS/Cloudflare calls are involved.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../.."
 python3 - <<'PY'
 import hashlib

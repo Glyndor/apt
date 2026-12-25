@@ -41,6 +41,7 @@ PINNED = {
         "scripts/verify/verify-installers.sh",
         "scripts/verify/verify-published.sh",
     ],
+    "recover.yml": ["scripts/publish/republish-previous.sh", "scripts/publish/check-recovery-run.sh"],
     "unpublished-release.yml": ["scripts/monitoring/unpublished-release.sh"],
 }
 passed = failed = 0

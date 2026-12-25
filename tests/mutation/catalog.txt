@@ -8,11 +8,13 @@
 # This file and every tests/mutation/catalog.d/*.txt, read in the order LC_ALL=C
 # sorts their names, are one catalogue with one set of ids: an id in two entries is
 # refused wherever they are. The format is the same in all of them. The entries of
-# an area live in the file that names it (hygiene.txt for the scan of credentials
-# and the identity of commits, callers.txt for the rule on what a caller of a
-# reusable may switch off or pass, instrument.txt for the readers of the catalogue
-# themselves), and this file holds the rest. A file stays under 400 lines of code:
-# when one grows past it, it splits by what its entries sustain, not by size alone.
+# an area live in the file that names it (verification.txt for the checks of the product
+# packages and of the published archive, release-and-install.txt for the release order,
+# the installer and the distribution floor, hygiene.txt for the scan of credentials and
+# the identity of commits, callers.txt for the rule on what a caller of a reusable may
+# switch off or pass, instrument.txt for the readers of the catalogue themselves), and
+# this file holds the rest. A file stays under 400 lines of code: when one grows past it,
+# it splits by what its entries sustain, not by size alone.
 # The runner, the coverage check and the decision of which entries a pull request
 # runs all read them this way; `run-mutations.sh --catalog <file>` reads one file.
 #
@@ -61,54 +63,9 @@
 # measured, not left out in silence: an entry that survives makes the whole
 # sweep red.
 #
-# THE ML-DSA-65 GUARDS ONLY A REAL SIGNATURE REACHES
-#
-# The verify-debs-pq-* entries name tests/verify/verify-debs-hybrid.test.sh,
-# which needs no ML-DSA library. Three guards of the same check are reached only
-# by a real ML-DSA-65 signature: the cryptographic verification itself, the walk
-# over every configured key, and the refusal of a signature that does not
-# verify. tests/verify/verify-debs-mldsa.test.sh kills them, and it needs
-# cryptography 50.0.2, which CI installs only in that suite's own job. This
-# sweep runs on the runner's python3-cryptography, where that suite fails
-# without any mutation, so an entry naming it could not be run here. Each of
-# the three was deleted by hand and that suite went red for it.
-#
 # Run: tests/mutation/run-mutations.sh [--list] [<id>]
-verify-debs-reserved-filename	scripts/verify/verify-debs.sh	if [[ "$(basename "$deb")" == glyndor-archive-keyring* ]]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-reserved-control	scripts/verify/verify-debs.sh	if [ "$pkg" = "glyndor-archive-keyring" ]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-unreadable-control	scripts/verify/verify-debs.sh	if ! pkg="$(dpkg-deb -f "$verified" Package)"; then	if pkg="$(dpkg-deb -f "$verified" Package)"; false; then	tests/verify/verify-debs.test.sh
-verify-debs-package-mismatch	scripts/verify/verify-debs.sh	if [ "$pkg" != "$EXPECTED_PACKAGE" ]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-filename-prefix	scripts/verify/verify-debs.sh	if [[ "$(basename "$deb")" != "${EXPECTED_PACKAGE}_"* ]]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-version-mismatch	scripts/verify/verify-debs.sh	if [ "$upstream" != "$want" ] && [ "${ver#*:}" != "$want" ]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-unknown-option	scripts/verify/verify-debs.sh	-*) echo "::error::verify-debs.sh: unknown option $1" >&2; exit 2 ;;	-*) break ;;	tests/verify/verify-debs.test.sh
-verify-debs-misplaced-option	scripts/verify/verify-debs.sh	options go first" >&2; exit 2 ;;	options go first" >&2 ;;	tests/verify/verify-debs.test.sh
-verify-debs-require-tag	scripts/verify/verify-debs.sh	if [ "$REQUIRE_TAG" -eq 1 ] && [ -z "$EXPECTED_TAG" ]; then	if false; then	tests/verify/verify-debs.test.sh,tests/publication/publish/publish-workflow-verify-debs.test.sh
 publish-opened-before-signature	.github/workflows/publish.yml	echo "collected $count product package(s)"	dpkg-deb -f /dev/null Package >/dev/null 2>&1 || true; echo "collected $count product package(s)"	tests/publication/publish/publish-workflow.test.sh
 publish-verify-debs-require-tag	.github/workflows/publish.yml	./scripts/verify/verify-debs.sh --require-tag "debs/$p"	./scripts/verify/verify-debs.sh "debs/$p"	tests/publication/publish/publish-workflow-verify-debs.test.sh
-verify-debs-revision-strip	scripts/verify/verify-debs.sh	if [ "$revision" != "$upstream" ] && [[ "$revision" =~ ^[0-9][0-9A-Za-z.+~]*$ ]]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-architecture	scripts/verify/verify-debs.sh	if [ -n "$claimed_arch" ] && [ "$claimed_arch" != "$ctrl_arch" ]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-opened-before-signature	scripts/verify/verify-debs.sh	sig="$deb.sig"	dpkg-deb -f "$deb" Package >/dev/null 2>&1 || true; sig="$deb.sig"	tests/verify/verify-debs.test.sh
-verify-debs-missing-signature	scripts/verify/verify-debs.sh	if [ ! -f "$sig" ]; then	if false; then	tests/verify/verify-debs.test.sh
-verify-debs-signature-length	scripts/verify/verify-debs.sh	if len(sig) != 64:	if False:	tests/verify/verify-debs.test.sh
-verify-debs-key-length	scripts/verify/verify-debs.sh	if len(key_bytes) != 32:	if False:	tests/verify/verify-debs.test.sh
-verify-debs-signature-size	scripts/verify/verify-debs.sh	if len(sig) > MAX_SIG_BYTES:	if False:	tests/verify/verify-debs.test.sh
-verify-debs-key-file-missing	scripts/verify/verify-debs.sh	[ -f "$KEY_FILE" ] || { echo "::error::release public key $KEY_FILE not found" >&2; exit 1; }	[ -f "$KEY_FILE" ] || true	tests/verify/verify-debs.test.sh
-verify-debs-no-keys	scripts/verify/verify-debs.sh	[ "${#KEYS[@]}" -ge 1 ] || { echo "::error::release public key $KEY_FILE has no keys" >&2; exit 1; }	[ "${#KEYS[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
-verify-debs-no-debs	scripts/verify/verify-debs.sh	[ "${#debs[@]}" -ge 1 ] || { echo "::error::no .deb files to verify in $DEBS_DIR" >&2; exit 1; }	[ "${#debs[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
-verify-debs-pq-required	scripts/verify/verify-debs.sh	if [ "$required" -eq 1 ] && [ ! -e "$pq_sig" ] && [ ! -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-required-match	scripts/verify/verify-debs.sh	[ "$name" = "$pkg" ] && required=1	true	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-sidecar-present	scripts/verify/verify-debs.sh	if [ -e "$pq_sig" ] || [ -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-no-key	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -eq 0 ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-key-file-check	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -ge 1 ] && ! mldsa check-keys "${MLDSA_KEYS[@]}"; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-key-length	scripts/verify/verify-debs.sh	if len(raw) != PUBLIC_KEY_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-key-base64	scripts/verify/verify-debs.sh	raw = base64.b64decode(b64, validate=True)	raw = base64.b64decode(b64, validate=False)	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-signature-length	scripts/verify/verify-debs.sh	if len(pq_sig) != SIGNATURE_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-signature-size	scripts/verify/verify-debs.sh	if len(pq_sig) > MAX_SIG_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-no-library	scripts/verify/verify-debs.sh	sys.exit(3)	sys.exit(0)	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-unreadable-list	scripts/verify/verify-debs.sh	|| { echo "::error::cannot read the required-products file $PQ_REQUIRED_FILE" >&2; exit 1; }	|| true	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-required-grammar	scripts/verify/verify-debs.sh	if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+.-]+$ ]]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-required-trim	scripts/verify/verify-debs.sh	pq_required="$(read_list "$PQ_REQUIRED_FILE" trim)" \	pq_required="$(read_list "$PQ_REQUIRED_FILE")" \	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-expected-package	scripts/verify/verify-debs.sh	if [ "${#PQ_REQUIRED[@]}" -ge 1 ] && [ -z "$EXPECTED_PACKAGE" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
 purge-cache-missing-release	scripts/publish/purge-cache.sh	|| { echo "::error::no signed Release at $release; nothing to derive a purge list from"; exit 1; }	|| true	tests/publish/purge-cache.test.sh
 purge-cache-no-index-files	scripts/publish/purge-cache.sh	|| { echo "::error::the built Release declares no index files to purge"; exit 1; }	|| true	tests/publish/purge-cache/purge-cache-guards.test.sh
 purge-cache-index-dotdot	scripts/publish/purge-cache.sh	*..*) echo "::error::the built Release names an index path containing '..'"; exit 1 ;;	*..*) : ;;	tests/publish/purge-cache.test.sh
@@ -127,28 +84,6 @@ build-installers-placeholder	scripts/build/build-installers.sh	grep -q '@PRODUCT
 build-installers-product-name	scripts/build/build-installers.sh	*[!a-z0-9.+-]* | '' | [!a-z0-9]* | ?)	'')	tests/build/build-installers.test.sh
 build-installers-shell-syntax	scripts/build/build-installers.sh	sh -n "$out" || { echo "::error::$out is not valid shell" >&2; exit 1; }	true || { echo "::error::$out is not valid shell" >&2; exit 1; }	tests/build/build-installers.test.sh
 build-installers-last-line	scripts/build/build-installers.sh	[ "$(tail -n 1 "$out")" = '{ install_main; }' ] \	true \	tests/build/build-installers.test.sh
-installer-root-required	scripts/installer/install-template.sh	[ "$run_uid" -eq 0 ] || fail "run this as root	true || fail "run this as root	tests/installer/install-template/install-template-guards.test.sh
-installer-regular-file	scripts/installer/install-template.sh	[ -f "$1" ] && [ ! -L "$1" ] && return 0	true && return 0	tests/installer/install-template/install-template-special-files.test.sh
-installer-symlink	scripts/installer/install-template.sh	[ -L "$1" ] && fail "$2 ($1) is a symbolic link, not a regular file; nothing was installed"	false && fail "$2 ($1) is a symbolic link, not a regular file; nothing was installed"	tests/installer/install-template/install-template-special-files.test.sh
-installer-fifo	scripts/installer/install-template.sh	[ -p "$1" ] && fail "$2 ($1) is a FIFO, not a regular file; nothing was installed"	false && fail "$2 ($1) is a FIFO, not a regular file; nothing was installed"	tests/installer/install-template/install-template-special-files.test.sh
-installer-not-regular	scripts/installer/install-template.sh	fail "$2 ($1) is not a regular file; nothing was installed"	:	tests/installer/install-template/install-template-special-files.test.sh
-installer-tar-size	scripts/installer/install-template.sh	[ "$(wc -c < "$workdir/keyring.tar")" -le $((8 * 1024 * 1024)) ] \	true \	tests/installer/install-template/install-template-limits.test.sh
-installer-tar-listing	scripts/installer/install-template.sh	|| fail "could not read the keyring package listing; nothing was installed"	|| true	tests/installer/install-template/install-template-hostile-tar.test.sh
-installer-declared-size	scripts/installer/install-template.sh	|| fail "the keyring package declares more than 8 MB or cannot be measured; nothing was installed"	|| true	tests/installer/install-template/install-template-hostile-tar.test.sh
-installer-keyring-fprs	scripts/installer/install-template.sh	[ -n "$keyring_fprs" ] \	true \	tests/installer/install-template/install-template-empty-keyring.test.sh
-installer-expected-fpr	scripts/installer/install-template.sh	printf '%s\n' "$GLYNDOR_APT_FPR" | grep -qxF "$fpr" || fail \	true || fail \	tests/installer/install-template/install-template-behaviour.test.sh
-installer-signature	scripts/installer/install-template.sh	|| fail "the downloaded package is not signed by the archive key it carries; nothing was installed"	|| true	tests/installer/install-template/install-template-behaviour.test.sh
-installer-copy	scripts/installer/install-template.sh	|| fail "could not prepare the verified package for installation; nothing was installed"	|| true	tests/installer/install-template/install-template-special-files.test.sh
-installer-private	scripts/installer/install-template.sh	chmod 600 "$install_deb" \	true \	tests/installer/install-template/install-template-special-files.test.sh
-installer-copy-signature	scripts/installer/install-template.sh	|| fail "the package to install is not the one that was verified; nothing was installed"	|| true	tests/installer/install-template/install-template-swap.test.sh
-installer-download-cap	scripts/installer/install-template.sh	curl -fsSL --proto-redir =https --max-filesize $((8 * 1024 * 1024)) \	curl -fsSL --proto-redir =https \	tests/installer/install-template/install-template-guards.test.sh
-installer-redirect	scripts/installer/install-template.sh	curl -fsSL --proto-redir =https --max-filesize $((64 * 1024)) \	curl -fsSL --max-filesize $((64 * 1024)) \	tests/installer/install-template/install-template-redirect.test.sh
-installer-dpkg-i	scripts/installer/install-template.sh	dpkg -i "$install_deb" >/dev/null </dev/null \	true \	tests/installer/install-template/install-template-guards.test.sh
-release-order-dpkg-compare	scripts/verify/check-release-order.sh	if comparison.returncode == 0:	if False:	tests/verify/check-release-order.test.sh
-release-order-dpkg-validate	scripts/verify/check-release-order.sh	if not version or run_tool("dpkg", "--validate-version", version).returncode != 0:	if False:	tests/verify/check-release-order.test.sh
-release-order-semver-validity	scripts/verify/check-release-order.sh	if not match:	if False:	tests/verify/check-release-order.test.sh
-release-order-arch-coverage	scripts/verify/check-release-order.sh	if declared - listed:	if False:	tests/verify/check-release-order.test.sh
-release-order-index-sha	scripts/verify/check-release-order.sh	if [ "$(sha256_of "$dest")" != "$digest" ]; then	if false; then	tests/verify/check-release-order.test.sh
 build-repo-secret-key-count	scripts/build/build-repo.sh	[ "$SEC_COUNT" -eq 1 ] || { echo "::error::expected exactly one secret key in GLYNDOR_APT_GPG_PRIVATE_KEY, found $SEC_COUNT" >&2; exit 1; }	[ "$SEC_COUNT" -eq 1 ] || true	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
 build-repo-key-in-keyring	scripts/build/build-repo.sh	|| ! grep -qxF "$FPR" <<<"$(awk -F: '/^fpr:/{print $10}' <<<"$PUBKEY_KEYS")"; then	|| false; then	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
 build-repo-bootstrap-missing	scripts/build/build-repo.sh	[ -f "$BOOTSTRAP" ] || { echo "no such keyring package: $BOOTSTRAP" >&2; exit 1; }	[ -f "$BOOTSTRAP" ] || true	tests/build/build-repo.test.sh
@@ -156,10 +91,6 @@ build-repo-bootstrap-name	scripts/build/build-repo.sh	[ "$(basename "$BOOTSTRAP"
 build-repo-bootstrap-package	scripts/build/build-repo.sh	[ "$(dpkg-deb -f "$BOOTSTRAP" Package 2>/dev/null)" = glyndor-archive-keyring ] \	true \	tests/build/build-repo.test.sh
 build-repo-bootstrap-signature	scripts/build/build-repo.sh	gpg --batch --local-user "$FPR" --armor --detach-sign \	true \	tests/build/build-repo.test.sh,tests/publication/publish/publish-workflow-bootstrap.test.sh
 publish-build-bootstrap	.github/workflows/publish.yml	build-repo.sh --bootstrap debs/glyndor-archive-keyring.deb public	build-repo.sh public	tests/publication/publish/publish-workflow-bootstrap.test.sh
-verify-published-absolute-path	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	. | .. | ./* | */./* | */. | */../* | ../* | */.. | *//*)	tests/verify/verify-published/verify-published-packages.test.sh,tests/verify/verify-published.test.sh
-verify-published-empty-segment	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /*)	tests/verify/verify-published/verify-published-packages.test.sh
-verify-published-index-cap	scripts/verify/verify-published.sh	if [ "$index_count" -gt "$MAX_ENTRIES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
-verify-published-bootstrap-sig	scripts/verify/verify-published.sh	if [ "$bootstrap_sig_ok" -ne 1 ]; then	if false; then	tests/verify/verify-published/verify-published-bootstrap.test.sh
 quality-test-coverage	scripts/quality/coverage/check-test-coverage.sh	[ -f "$root/tests/$rel.test.sh" ] || missing+=("scripts/$rel.sh")	true || missing+=("scripts/$rel.sh")	tests/quality/coverage/check-test-coverage.test.sh
 suites-wired-watcher-dropped	.github/workflows/tests.yml	./tests/ci/suites/ci-runs-every-test.test.sh	./tests/quality/coverage/check-test-coverage.test.sh	tests/quality/coverage/check-suites-wired.test.sh
 scope-lint-rule-scripts	scripts/quality/scope/ci-job-scope.sh	    "scripts/quality/lint/check-tooling-isolation.sh",	    "scripts/quality/unused.sh",	tests/quality/scope/ci-job-scope.test.sh
@@ -209,19 +140,6 @@ build-keyring-no-git-history-for-build	scripts/build/build-keyring.sh	if [ -z "$
 build-repo-missing-public-key-pubkey-asc	scripts/build/build-repo.sh	[ -f "$PUBKEY_ASC" ] || { echo "missing public key: $PUBKEY_ASC" >&2; exit 1; }	[ -f "$PUBKEY_ASC" ] || true || { echo "missing public key: $PUBKEY_ASC" >&2; exit 1; }	tests/build/build-repo.test.sh
 build-repo-no-deb-files-given	scripts/build/build-repo.sh	[ "$#" -ge 1 ] || { echo "no .deb files given" >&2; exit 1; }	[ "$#" -ge 1 ] || true || { echo "no .deb files given" >&2; exit 1; }	tests/build/build-repo.test.sh
 build-repo-no-such-deb-d	scripts/build/build-repo.sh	[ -f "$d" ] || { echo "no such .deb: $d" >&2; exit 1; }	[ -f "$d" ] || true || { echo "no such .deb: $d" >&2; exit 1; }	tests/build/build-repo.test.sh
-install-template-apt-could-not-install-product	scripts/installer/install-template.sh	if ! apt_log="$(DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>&1 </dev/null \	if false && ! apt_log="$(DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>&1 </dev/null \	tests/installer/install-template/install-template-behaviour.test.sh
-install-template-could-not-determine-owner-uid	scripts/installer/install-template.sh	_owner_uid="$(stat -c %u "$1" 2>/dev/null)" || fail "could not determine the owner uid of the temporary directory $1; nothing was installed"	_owner_uid="$(stat -c %u "$1" 2>/dev/null)" || true || fail "could not determine the owner uid of the temporary directory $1; nothing was installed"	tests/installer/install-template/install-template-tmpdir.test.sh
-install-template-could-not-extract-keyring-package	scripts/installer/install-template.sh	[ -s "$workdir/keyring.tar" ] || fail "could not extract the keyring package"	[ -s "$workdir/keyring.tar" ] || true || fail "could not extract the keyring package"	tests/installer/install-template/install-template-behaviour.test.sh
-install-template-could-not-install-gnupg	scripts/installer/install-template.sh	apt-get install -y -qq gnupg </dev/null || fail "could not install gnupg"	apt-get install -y -qq gnupg </dev/null || true || fail "could not install gnupg"	tests/installer/install-template/install-template-guards.test.sh
-install-template-extract-keyring	scripts/installer/install-template.sh	tar -x -f - -C "$workdir/extracted" --no-same-owner < "$workdir/keyring.tar" \	{ tar -x -f - -C "$workdir/extracted" --no-same-owner < "$workdir/keyring.tar" || true; } \	tests/installer/install-template.test.sh
-install-template-no-apt-get-found-product	scripts/installer/install-template.sh	|| fail "no apt-get found. @PRODUCT@ ships as a .deb; on a non-Debian system, build from source (https://github.com/Glyndor/@PRODUCT@)"	|| true || fail "no apt-get found. @PRODUCT@ ships as a .deb; on a non-Debian system, build from source (https://github.com/Glyndor/@PRODUCT@)"	tests/installer/install-template.test.sh
-install-template-no-dpkg-deb-found	scripts/installer/install-template.sh	command -v dpkg-deb >/dev/null 2>&1 || fail "no dpkg-deb found"	command -v dpkg-deb >/dev/null 2>&1 || true || fail "no dpkg-deb found"	tests/installer/install-template/install-template-guards.test.sh
-install-template-no-dpkg-found	scripts/installer/install-template.sh	command -v dpkg >/dev/null 2>&1 || fail "no dpkg found"	command -v dpkg >/dev/null 2>&1 || true || fail "no dpkg found"	tests/installer/install-template/install-template-guards.test.sh
-install-template-owner-uid	scripts/installer/install-template.sh	case "$_owner_uid" in 0|"$run_uid") return 0 ;; esac	return 0	tests/installer/install-template/install-template-tmpdir.test.sh
-install-template-package-changed-between-signature-check	scripts/installer/install-template.sh	|| fail "the package changed between the signature check and the installation; nothing was installed"	|| true || fail "the package changed between the signature check and the installation; nothing was installed"	tests/installer/install-template/install-template-tmpdir.test.sh
-install-template-product-installed-but-does-not	scripts/installer/install-template.sh	if version_line="$("@PRODUCT@" --version 2>&1)"; then	if true; then	tests/installer/install-template/install-template-behaviour.test.sh
-install-template-temporary-directory-unsafe-dir-writable	scripts/installer/install-template.sh	if [ -n "$unsafe_dir" ]; then	if false; then	tests/installer/install-template/install-template-tmpdir.test.sh
-install-template-unsafe-dir-unsafe-dir-on	scripts/installer/install-template.sh	unsafe_dir="$(unsafe_dir_on_path "$temp_root_abs")" || exit 1	unsafe_dir="$(unsafe_dir_on_path "$temp_root_abs")" || true || exit 1	tests/installer/install-template/install-template-tmpdir.test.sh
 check-reusable-drift-compared-compared-reusable-workflow-copy	scripts/monitoring/check-reusable-drift.sh	if [ "$unreachable" -ne 0 ] || [ "$absent" -ne 0 ]; then	if false; then	tests/monitoring/check-reusable-drift.test.sh
 check-reusable-drift-drifted-compared-compared-reusable-workflow	scripts/monitoring/check-reusable-drift.sh	if [ "$drifted" -ne 0 ]; then	if false; then	tests/monitoring/check-reusable-drift.test.sh
 check-reusable-drift-no-reusable-workflow-was-compared	scripts/monitoring/check-reusable-drift.sh	if [ "$compared" -eq 0 ]; then	if false; then	tests/monitoring/check-reusable-drift.test.sh
@@ -252,7 +170,7 @@ purge-cache-cloudflare-purge-failed-on-2	scripts/publish/purge-cache.sh	if [ "$_
 purge-cache-list-removed-paths-at-pruned	scripts/publish/purge-cache.sh	if [ ! -f "$PRUNED_PATHS" ] || [ ! -r "$PRUNED_PATHS" ]; then	if false; then	tests/publish/purge-cache/purge-cache-pruned.test.sh
 purge-cache-per-attempt-ceiling-must-be-2	scripts/publish/purge-cache.sh	[ "$TRANSFER_MAX" -ge 1 ] || { echo "::error::the per-attempt ceiling must be at least 1 second" >&2; exit 1; }	[ "$TRANSFER_MAX" -ge 1 ] || true || { echo "::error::the per-attempt ceiling must be at least 1 second" >&2; exit 1; }	tests/publish/purge-cache/purge-cache-guards.test.sh
 purge-cache-pruned-dotdot	scripts/publish/purge-cache.sh	*..*) echo "::error::the list of removed paths names a path containing '..'"; exit 1 ;;	*..*) : ;;	tests/publish/purge-cache/purge-cache-pruned.test.sh
-purge-cache-pruned-outside-install	scripts/publish/purge-cache.sh	*) echo "::error::the list of removed paths names '$_removed', which is not under install/"; exit 1 ;;	*) : ;;	tests/publish/purge-cache/purge-cache-pruned.test.sh
+purge-cache-pruned-outside-install	scripts/publish/purge-cache.sh	pruned_path_ok "$_removed" \	true \	tests/publish/purge-cache/purge-cache-pruned.test.sh
 purge-cache-required-missing-from-built-dir	scripts/publish/purge-cache.sh	|| { echo "::error::$_required is missing from $BUILT_DIR; the keyring package and its signature are served together and have to be purged together"; exit 1; }	|| true || { echo "::error::$_required is missing from $BUILT_DIR; the keyring package and its signature are served together and have to be purged together"; exit 1; }	tests/publish/purge-cache.test.sh
 purge-cache-transfer-integer	scripts/publish/purge-cache.sh	case "$TRANSFER_MAX" in '' | *[!0-9]*)	case "$TRANSFER_MAX" in __mutation_never__)	tests/publish/purge-cache/purge-cache-guards.test.sh
 purge-cache-usage-purge-cache-sh-archive	scripts/publish/purge-cache.sh	if [ -z "$ARCHIVE_URL" ] || [ -z "$BUILT_DIR" ]; then	if false; then	tests/publish/purge-cache.test.sh
@@ -267,53 +185,8 @@ sync-metadata-pass-gives-up	scripts/publish/sync-archive.sh	  return 1	  return 
 check-suites-wired-if-errors-sys-exit-1	scripts/quality/coverage/check-suites-wired.sh	if errors:	if False:	tests/quality/coverage/check-suites-wired.test.sh
 check-test-coverage-missing-script-have-no-test	scripts/quality/coverage/check-test-coverage.sh	if [ ${#missing[@]} -gt 0 ]; then	if false; then	tests/quality/coverage/check-test-coverage.test.sh
 check-test-coverage-no-scripts-directory-under-root	scripts/quality/coverage/check-test-coverage.sh	[ -d "$root/scripts" ] || { echo "no scripts/ directory under $root" >&2; exit 1; }	[ -d "$root/scripts" ] || true || { echo "no scripts/ directory under $root" >&2; exit 1; }	tests/quality/coverage/check-test-coverage.test.sh
-check-release-order-could-not-compare-product-candidate	scripts/verify/check-release-order.sh	if ! verdict="$(release_order "$PRODUCT" "$candidate" "$DEBS_DIR" "${packages[@]}")"; then	if verdict="$(release_order "$PRODUCT" "$candidate" "$DEBS_DIR" "${packages[@]}")"; false; then	tests/verify/check-release-order.test.sh
-check-release-order-could-not-fetch-served-index	scripts/verify/check-release-order.sh	if ! fetch "$BASE_URL/$DIST_PATH/InRelease" "$WORK/InRelease" "$MAX_INRELEASE_BYTES"; then	if false; then	tests/verify/check-release-order.test.sh
-check-release-order-could-not-fetch-served-index-2	scripts/verify/check-release-order.sh	if ! fetch "$url" "$dest" "$MAX_INDEX_BYTES"; then	if false; then	tests/verify/check-release-order.test.sh
-check-release-order-refusing-publish-product-tag-archive	scripts/verify/check-release-order.sh	older\ *)	__mutation_never_matches__)	tests/verify/check-release-order.test.sh
-check-release-order-served-index-at-base-url	scripts/verify/check-release-order.sh	if ! gpgv --keyring "$GNUPGHOME/pubring.kbx" --quiet \	if false && ! gpgv --keyring "$GNUPGHOME/pubring.kbx" --quiet \	tests/verify/check-release-order.test.sh
-check-release-order-served-name-got-size-bytes	scripts/verify/check-release-order.sh	if [ "$got_size" != "$size" ]; then	if false; then	tests/verify/check-release-order.test.sh
-release-order-packages-readable	scripts/verify/check-release-order.sh	echo "::error::the served index does not declare a readable per-architecture Packages file" >&2	exit 0	tests/verify/check-release-order.test.sh
-distro-floor-could-not-download-base-url	scripts/verify/distro-floor.sh	|| fail "could not download $base_url/install/$product"	|| true || fail "could not download $base_url/install/$product"	tests/verify/distro-floor.test.sh
-distro-floor-expectation	scripts/verify/distro-floor.sh	*) fail "expectation must be install or refuse, got: $expect" ;;	*) : ;;	tests/verify/distro-floor.test.sh
-distro-floor-installer-exited-0-but-product	scripts/verify/distro-floor.sh	|| fail "the installer exited 0 but $product is not on PATH"	|| true || fail "the installer exited 0 but $product is not on PATH"	tests/verify/distro-floor.test.sh
-distro-floor-installer-exited-rc-on-release	scripts/verify/distro-floor.sh	|| fail "the installer exited $rc on a release the README lists as supported"	|| true || fail "the installer exited $rc on a release the README lists as supported"	tests/verify/distro-floor.test.sh
-distro-floor-installer-succeeded-on-release-readme	scripts/verify/distro-floor.sh	|| fail "the installer succeeded on a release the README lists as unsupported"	|| true || fail "the installer succeeded on a release the README lists as unsupported"	tests/verify/distro-floor.test.sh
-distro-floor-installer-was-refused-but-refusal	scripts/verify/distro-floor.sh	|| fail "the installer was refused, but the refusal does not name the floor: libc6 (>= $floor_libc)"	|| true || fail "the installer was refused, but the refusal does not name the floor: libc6 (>= $floor_libc)"	tests/verify/distro-floor.test.sh
-distro-floor-product-on-path-but-does	scripts/verify/distro-floor.sh	|| fail "$product is on PATH but does not start; the installer did not notice"	|| true || fail "$product is on PATH but does not start; the installer did not notice"	tests/verify/distro-floor.test.sh
 published-roster-published-commit	scripts/verify/published-roster.sh	echo "::error::the published commit ${sha:0:7} has no PRODUCTS list this script can read in $workflow; this check cannot tell which installers to ask for" >&2	exit 0	tests/verify/published-roster.test.sh
 roster-has-releases-no-products-or-architectures-list	scripts/verify/roster-has-releases.sh	if [ -z "$specs" ] || [ -z "$archs_all" ]; then	if false; then	tests/verify/roster-has-releases.test.sh
-verify-debs-cannot-read-architecture-control-field	scripts/verify/verify-debs.sh	if ! ctrl_arch="$(dpkg-deb -f "$verified" Architecture)"; then	if ctrl_arch="$(dpkg-deb -f "$verified" Architecture)"; false; then	tests/verify/verify-debs-control-fields.test.sh
-verify-debs-cannot-read-version-control-field	scripts/verify/verify-debs.sh	if ! ver="$(dpkg-deb -f "$verified" Version)"; then	if ver="$(dpkg-deb -f "$verified" Version)"; false; then	tests/verify/verify-debs-control-fields.test.sh
-verify-debs-except-oserror-as-exc-sys	scripts/verify/verify-debs.sh	except OSError as exc:	except ZeroDivisionError as exc:	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-except-valueerror-base64-binascii-as	scripts/verify/verify-debs.sh	except (ValueError, base64.binascii.Error) as exc:	except ZeroDivisionError as exc:	tests/verify/verify-debs.test.sh
-verify-debs-local-release-trust-file-malformed	scripts/verify/verify-debs.sh	if [ "$python_rc" -ne 0 ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-no-library-refused	scripts/verify/verify-debs.sh	echo "::error::cannot verify the ML-DSA-65 signature of $(basename "$deb"): the installed cryptography has no ML-DSA support; refusing rather than skipping it" >&2	continue	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-signature-verify	scripts/verify/verify-debs.sh	key.verify(sig, data)	pass	tests/verify/verify-debs.test.sh
-verify-installers-installer-content-differs-at-url	scripts/verify/verify-installers.sh	if ! cmp -s "$EXPECTED/$product" "$body"; then	if false; then	tests/verify/verify-installers.test.sh
-verify-installers-installer-transfer-failed-at-url	scripts/verify/verify-installers.sh	if ! curl -fsS --connect-timeout 10 --max-time 30 "$url" -o "$body"; then	if false; then	tests/verify/verify-installers.test.sh
-verify-installers-invalid-installer-product-product	scripts/verify/verify-installers.sh	*[!a-z0-9.+-]* | '' | [!a-z0-9]* | ?)	__mutation_never_matches__)	tests/verify/verify-installers.test.sh
-verify-installers-missing-generated-installer-for-product	scripts/verify/verify-installers.sh	[ -s "$EXPECTED/$product" ] || {	[ -s "$EXPECTED/$product" ] || true || {	tests/verify/verify-installers.test.sh
-verify-installers-no-installers-verify-2-exit	scripts/verify/verify-installers.sh	[ "$#" -gt 0 ] || { echo '::error::no installers to verify' >&2; exit 1; }	[ "$#" -gt 0 ] || true || { echo '::error::no installers to verify' >&2; exit 1; }	tests/verify/verify-installers.test.sh
-verify-published-attempts-integer	scripts/verify/verify-published.sh	case "$ATTEMPTS" in '' | *[!0-9]*) echo "::error::attempts must be a positive integer, got '$ATTEMPTS'" >&2; exit 1 ;; esac	:	tests/verify/verify-published/verify-published-budget.test.sh
-verify-published-attempts-must-be-at-least	scripts/verify/verify-published.sh	[ "$ATTEMPTS" -ge 1 ] || { echo "::error::attempts must be at least 1" >&2; exit 1; }	[ "$ATTEMPTS" -ge 1 ] || true || { echo "::error::attempts must be at least 1" >&2; exit 1; }	tests/verify/verify-published/verify-published-budget.test.sh
-verify-published-budget-must-be-at-least	scripts/verify/verify-published.sh	[ "$BUDGET" -ge 1 ] || { echo "::error::budget must be at least 1 second" >&2; exit 1; }	[ "$BUDGET" -ge 1 ] || true || { echo "::error::budget must be at least 1 second" >&2; exit 1; }	tests/verify/verify-published/verify-published-budget.test.sh
-verify-published-could-not-fetch-base-url	scripts/verify/verify-published.sh	if ! fetch "$BASE_URL/$DIST_PATH/InRelease" "$WORK/InRelease"; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-could-not-fetch-detached-release	scripts/verify/verify-published.sh	if ! fetch "$BASE_URL/$DIST_PATH/Release" "$WORK/Release" \	if false && ! fetch "$BASE_URL/$DIST_PATH/Release" "$WORK/Release" \	tests/verify/verify-published.test.sh
-verify-published-declared-packages-index-work-pool	scripts/verify/verify-published.sh	declared_packages "$index" >> "$WORK/pool-entries" || exit 1	declared_packages "$index" >> "$WORK/pool-entries" || true || exit 1	tests/verify/verify-published/verify-published-packages.test.sh
-verify-published-delay-integer	scripts/verify/verify-published.sh	case "$DELAY" in '' | *[!0-9]*) echo "::error::delay must be a non-negative integer, got '$DELAY'" >&2; exit 1 ;; esac	:	tests/verify/verify-published/verify-published-budget.test.sh
-verify-published-expected-inrelease-sha256-must-be	scripts/verify/verify-published.sh	if [ "$#" -ge 6 ] && ! [[ "$EXPECTED_INRELEASE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then	if false; then	tests/verify/verify-published/verify-published-build.test.sh
-verify-published-inrelease-does-not-match-published	scripts/verify/verify-published.sh	if [ "$attempt" -ge "$ATTEMPTS" ] || [ "$(elapsed)" -ge "$BUDGET" ]; then	if false; then	tests/verify/verify-published/verify-published-build.test.sh
-verify-published-inrelease-signature-verification-failed-served	scripts/verify/verify-published.sh	if ! verify_clearsigned "$WORK/InRelease" "$WORK/InRelease.body"; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-label-declares-path-that-not	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	__mutation_never_matches__)	tests/verify/verify-published.test.sh
-verify-published-label-declares-path-with-unexpected	scripts/verify/verify-published.sh	*[!A-Za-z0-9._/+~-]*)	__mutation_never_matches__)	tests/verify/verify-published/verify-published-packages.test.sh
-verify-published-release-gpg-does-not-verify	scripts/verify/verify-published.sh	if ! gpg --batch --verify "$WORK/Release.gpg" "$WORK/Release" 2>/dev/null; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-release-inrelease-declare-different-files	scripts/verify/verify-published.sh	if ! diff -q <(declared_files "$WORK/InRelease.body") <(declared_files "$WORK/Release") >/dev/null; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-signed-index-declares-no-sha256	scripts/verify/verify-published.sh	if [ "$index_count" -eq 0 ]; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-two-signed-label-paths-map	scripts/verify/verify-published.sh	if [ -n "$shadowed" ]; then	if false; then	tests/verify/verify-published/verify-published-collision.test.sh
-verify-published-verified-indices-declare-no-keyring	scripts/verify/verify-published.sh	if [ ! -s "$WORK/bootstrap-entry" ]; then	if false; then	tests/verify/verify-published/verify-published-bootstrap.test.sh
-verify-published-verified-indices-declare-no-packages	scripts/verify/verify-published.sh	if [ "$pool_count" -eq 0 ]; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-verified-indices-declare-pool-bytes	scripts/verify/verify-published.sh	if [ "$pool_bytes" -gt "$MAX_POOL_BYTES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
 publish-no-architectures	.github/workflows/publish.yml	|| { echo "::error::Glyndor/$p declares no architectures"; exit 1; }	|| true	tests/publication/publish/publish-workflow-assets.test.sh
 health-check-valid-until	.github/workflows/health-check.yml	if [ "$valid_epoch" -le "$now_epoch" ]; then	if false; then	tests/publication/health-check/health-check-workflow.test.sh
 mutation-gate-decide	.github/workflows/mutation.yml	if [ "$DECIDE" != success ]; then	if false; then	tests/ci/policy/mutation-workflow.test.sh
@@ -321,20 +194,8 @@ mutation-sweep-unless-false	.github/workflows/mutation.yml	needs.decide.outputs.
 mutation-scope-global-inputs	scripts/quality/scope/mutation-scope.sh	if paths & GLOBAL_INPUTS:	if False:	tests/quality/scope/mutation-scope.test.sh
 mutation-coverage-errors	scripts/quality/coverage/check-mutation-coverage.sh	if errors:	if False:	tests/quality/coverage/check-mutation-coverage.test.sh
 mutation-coverage-entry-applies	scripts/quality/coverage/check-mutation-coverage.sh	applies(catalogue, *fields[:4])	pass	tests/quality/coverage/check-mutation-coverage.test.sh
-release-order-package-twice-refused	scripts/verify/check-release-order.sh	if len(fields["Package"]) != 1:	if False:	tests/verify/check-release-order.test.sh
-release-order-version-not-once	scripts/verify/check-release-order.sh	if len(fields.get("Version", [])) != 1:	if False:	tests/verify/check-release-order.test.sh
-release-order-tool-cannot-run	scripts/verify/check-release-order.sh	sys.exit(f"cannot run {args[0]} to read/compare package versions: {error}")	return subprocess.CompletedProcess(args, 0, "", "")	tests/verify/check-release-order.test.sh
-release-order-candidate-not-semver	scripts/verify/check-release-order.sh	sys.exit(f"the release version {candidate!r} cannot be compared: {error}")	new = (0, 0, 0, True, ())	tests/verify/check-release-order.test.sh
-release-order-tool-missing	scripts/verify/check-release-order.sh	if not shutil.which(tool):	if False:	tests/verify/check-release-order.test.sh
-release-order-no-candidate-debs	scripts/verify/check-release-order.sh	if not debs:	if False:	tests/verify/check-release-order.test.sh
-release-order-candidate-unreadable	scripts/verify/check-release-order.sh	if package.returncode != 0 or package.stdout.strip() != product or version.returncode != 0:	if False:	tests/verify/check-release-order.test.sh
-release-order-served-version-not-semver	scripts/verify/check-release-order.sh	sys.exit(f"the served version {version!r} of {product} cannot be compared: {error}")	orders.append(((0, 0, 0, True, ()), version))	tests/verify/check-release-order.test.sh
-release-order-dpkg-cannot-compare	scripts/verify/check-release-order.sh	if comparison.returncode != 1:	if False:	tests/verify/check-release-order.test.sh
-release-order-no-sha256-section	scripts/verify/check-release-order.sh	sys.exit("the served index declares no SHA256 section")	section = re.match("()", "")	tests/verify/check-release-order.test.sh
-release-order-no-packages-in-index	scripts/verify/check-release-order.sh	sys.exit("the served index declares no per-architecture Packages file")	pass	tests/verify/check-release-order.test.sh
 prune-installers-usage	scripts/publish/prune-installers.sh	if [ -z "$BUILT_DIR" ] || [ -z "$BUCKET" ] || [ -z "${AWS_ENDPOINT_URL:-}" ]; then	if false; then	tests/publish/prune-installers.test.sh
 prune-installers-built-dir-missing	scripts/publish/prune-installers.sh	|| { echo "::error::no built installer directory at $BUILT_DIR" >&2; exit 1; }	|| true	tests/publish/prune-installers.test.sh
-verify-published-pool-cap	scripts/verify/verify-published.sh	if [ "$pool_count" -gt "$MAX_ENTRIES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
 mutation-coverage-python-string	scripts/quality/coverage/check-mutation-coverage.sh	(?:[1-9][0-9]*\s*\)|[rRbBfFuU]{0,2}" + STRING + ")	[1-9][0-9]*\s*\)	tests/quality/coverage/check-mutation-coverage.test.sh
 mutation-coverage-python-string-prefix	scripts/quality/coverage/check-mutation-coverage.sh	[rRbBfFuU]{0,2}" + STRING	" + STRING	tests/quality/coverage/check-mutation-coverage.test.sh
 scope-suite-needed-push-parent	scripts/quality/scope/ci-job-scope.sh	    if not parents or parents[0] != before:	    if not parents:	tests/quality/scope/ci-job-scope-suite-needed.test.sh
@@ -348,9 +209,6 @@ packages-suite-unknown	scripts/quality/scope/ci-job-scope.sh	    if any(s not in
 
 # The refusals below became visible when the check started reading a literal
 # `return N` of a shell function. Each was measured the same way as the ones above.
-verify-published-entry-unreachable	scripts/verify/verify-published.sh	if ! fetch "$url" "$dest" "$max_bytes"; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-entry-size	scripts/verify/verify-published.sh	if [ "$got_size" != "$want_size" ]; then	if false; then	tests/verify/verify-published.test.sh
-verify-published-entry-hash	scripts/verify/verify-published.sh	if [ "$got_hash" != "$want_hash" ]; then	if false; then	tests/verify/verify-published.test.sh
 mutation-coverage-return	scripts/quality/coverage/check-mutation-coverage.sh	            or (n not in python and RETURN.search(code))	            or False	tests/quality/coverage/check-mutation-coverage.test.sh
 mutation-coverage-return-python	scripts/quality/coverage/check-mutation-coverage.sh	n not in python and RETURN.search(code)	RETURN.search(code)	tests/quality/coverage/check-mutation-coverage.test.sh
 
@@ -383,39 +241,22 @@ by-hash-other-field	scripts/build/add-by-hash.sh	elif [ "$present" -ne 1 ] || ! 
 by-hash-inrelease-verifies	scripts/build/add-by-hash.sh	if ! gpgv --keyring "$WORK/archive-key.gpg" --quiet --output "$WORK/body" "$WORK/InRelease" 2>"$WORK/gpgv.err" \	if false && ! gpgv --keyring "$WORK/archive-key.gpg" --quiet --output "$WORK/body" "$WORK/InRelease" 2>"$WORK/gpgv.err" \	tests/build/add-by-hash.test.sh
 by-hash-field-written	scripts/build/add-by-hash.sh	{ print "Acquire-By-Hash: yes"; done = 1 }	{ done = 1 }	tests/build/add-by-hash.test.sh,tests/build/add-by-hash/add-by-hash-apt.test.sh
 by-hash-copy-written	scripts/build/add-by-hash.sh	cp "$file" "$dir/$sha"	:	tests/build/add-by-hash.test.sh,tests/build/add-by-hash/add-by-hash-apt.test.sh
-verify-published-by-hash-value	scripts/verify/verify-published.sh	echo "::error::the signed index says 'Acquire-By-Hash: $by_hash', and this archive writes only 'yes'" >&2	exit 0	tests/verify/verify-published/verify-published-by-hash.test.sh
-verify-published-by-hash-leg	scripts/verify/verify-published.sh	verify_set "by-hash index file(s)" "$WORK/by-hash-entries" "$DIST_PATH" "$MAX_INDEX_BYTES" ""	:	tests/verify/verify-published/verify-published-by-hash.test.sh
 sync-by-hash-before-index	scripts/publish/sync-archive.sh	--include "dists/*/by-hash/*"	--include "dists/*/by-hash/none"	tests/publish/sync-archive.test.sh,tests/publication/publish/publish-workflow-sync.test.sh
 build-repo-offers-by-hash	scripts/build/build-repo.sh	"$(dirname "$0")/add-by-hash.sh" "$OUT_DIR/dists/stable" "$FPR" "$PUBKEY_ASC"	:	tests/build/build-repo.test.sh
 sync-archive-cli-reads-endpoint	scripts/publish/sync-archive.sh	esac || { echo "::error::this AWS CLI	esac || true || { echo "::error::this AWS CLI	tests/publish/sync-archive.test.sh
-verify-debs-pq-state-reported	scripts/verify/verify-debs.sh	echo "ML-DSA-65 second signature: ${#MLDSA_KEYS[@]} public key(s) configured in	: "ML-DSA-65 second signature: ${#MLDSA_KEYS[@]} public key(s) configured in	tests/verify/verify-debs-hybrid.test.sh
 sync-archive-endpoint-overridden	scripts/publish/sync-archive.sh	  if [ -n "${!v+set}" ]; then	  if false; then	tests/publish/sync-archive.test.sh
 prune-installers-endpoint-overridden	scripts/publish/prune-installers.sh	if [ -n "${!v+set}" ]; then	if false; then	tests/publish/prune-installers.test.sh
 build-repo-key-out-of-env	scripts/build/build-repo.sh	unset GLYNDOR_APT_GPG_PRIVATE_KEY	:	tests/build/build-repo.test.sh
 by-hash-digest-clearsign	scripts/build/add-by-hash.sh	--digest-algo SHA512 --clearsign	--clearsign	tests/build/add-by-hash.test.sh
 by-hash-digest-detached	scripts/build/add-by-hash.sh	--digest-algo SHA512 --armor --detach-sign	--armor --detach-sign	tests/build/add-by-hash.test.sh
-verify-debs-anchor-bytes	scripts/verify/verify-debs.sh	[ "$stray" -eq 0 ] || {	[ "$stray" -eq 0 ] || true || {	tests/verify/verify-debs-anchor-bytes.test.sh
-verify-debs-anchor-checked	scripts/verify/verify-debs.sh	ascii_only "$anchor" || exit 1	ascii_only "$anchor" || true	tests/verify/verify-debs-anchor-bytes.test.sh
-verify-debs-anchor-three-files	scripts/verify/verify-debs.sh	for anchor in "$KEY_FILE" "$MLDSA_KEY_FILE" "$PQ_REQUIRED_FILE"; do	for anchor in "$KEY_FILE"; do	tests/verify/verify-debs-anchor-bytes.test.sh
-verify-debs-anchor-cr-counted	scripts/verify/verify-debs.sh	tr -d ' -~\n' < 	tr -d ' -~\n\r' < 	tests/verify/verify-debs-anchor-bytes.test.sh
 publish-checkout-keeps-no-token	.github/workflows/publish.yml	persist-credentials: false	persist-credentials: true	tests/ci/policy/persist-credentials.test.sh
 freshness-reads-line-limit	.github/workflows/freshness.yml	./scripts/monitoring/check-suite-on-main.sh "$REPO" line-limit.yml main	"true"	tests/ci/policy/workflow-calls-are-exact.test.sh
 freshness-reads-workflow-lint	.github/workflows/freshness.yml	./scripts/monitoring/check-suite-on-main.sh "$REPO" workflow-lint.yml main	"true"	tests/ci/policy/workflow-calls-are-exact.test.sh
-verify-debs-private-dir	scripts/verify/verify-debs.sh	|| { echo "::error::cannot create a private directory to hold the verified packages" >&2; exit 1; }	|| true	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-copy-not-kept	scripts/verify/verify-debs.sh	sys.exit(4)	sys.exit(1)	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-copy-not-kept-message	scripts/verify/verify-debs.sh	elif [ "$python_rc" -eq 4 ]; then	elif false; then	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-copy-is-the-buffer	scripts/verify/verify-debs.sh	copy.write(data)	copy.write(b"")	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-changed-while-verified	scripts/verify/verify-debs.sh	if ! cmp -s "$deb" "$verified"; then	if false; then	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-package-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Package	dpkg-deb -f "$deb" Package	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-version-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Version	dpkg-deb -f "$deb" Version	tests/verify/verify-debs-same-bytes.test.sh
-verify-debs-architecture-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Architecture	dpkg-deb -f "$deb" Architecture	tests/verify/verify-debs-same-bytes.test.sh
 permissions-not-declared	.github/workflows/drift.yml	permissions:	x-permissions:	tests/ci/policy/permissions-declared.test.sh
 permissions-workflow-write	.github/workflows/drift.yml	contents: read	contents: write	tests/ci/policy/permissions-declared.test.sh
 permissions-secret-job-inherits	.github/workflows/publish.yml	    permissions:	    x-permissions:	tests/ci/policy/permissions-declared.test.sh
 upgrade-names-collation	keyring/upgrade/glyndor-upgrade	names="$(printf '%s\n' "$names_raw" | grep -v '^$' | LC_ALL=C sort -u || true)"	names="$(printf '%s\n' "$names_raw" | grep -v '^$' | sort -u || true)"	tests/ci/policy/locale-pinned.test.sh
 upgrade-plan-collation	keyring/upgrade/glyndor-upgrade	plan="$(printf '%s\n' "$plan_raw" | grep -v '^$' | LC_ALL=C sort -u || true)"	plan="$(printf '%s\n' "$plan_raw" | grep -v '^$' | sort -u || true)"	tests/ci/policy/locale-pinned.test.sh
-distro-floor-refusal-is-the-readme-floor	scripts/verify/distro-floor.sh	grep -qF "libc6 (>= $floor_libc)" "$work/log"	grep -qE 'podman \(>= 5\.0\)|libc6 \(>= [0-9]+\.[0-9]+\)' "$work/log"	tests/verify/distro-floor.test.sh
-distro-floor-libc-number	scripts/verify/distro-floor.sh	floor_libc="2.39"	floor_libc="2.35"	tests/verify/distro-floor.test.sh
 group-rule-push	tests/ci/policy/cancel-policy.test.sh	grep -qE '^  (push|workflow_call|schedule):' "$f" || continue	grep -qE '^  (workflow_call|schedule):' "$f" || continue	tests/ci/policy/cancel-policy.test.sh
 group-rule-reusable	tests/ci/policy/cancel-policy.test.sh	grep -qE '^  (push|workflow_call|schedule):' "$f" || continue	grep -qE '^  (push|schedule):' "$f" || continue	tests/ci/policy/cancel-policy.test.sh
 group-rule-schedule	tests/ci/policy/cancel-policy.test.sh	grep -qE '^  (push|workflow_call|schedule):' "$f" || continue	grep -qE '^  (push|workflow_call):' "$f" || continue	tests/ci/policy/cancel-policy.test.sh
@@ -492,7 +333,3 @@ folder-limit-duplicate-exception-is-refused	scripts/quality/structure/folder-lim
 folder-limit-a-folder-over-the-base-is-refused	scripts/quality/structure/folder-limit.sh	if [ -n "${BASE:-}" ] && [ "$count" -gt "${parsed["$dir"]:-20}" ]; then	if false; then	tests/quality/structure/folder-limit.test.sh
 folder-limit-the-verdict-reaches-the-caller	scripts/quality/structure/folder-limit.sh	if [ "$failed" -ne 0 ]; then exit 1; fi	:	tests/quality/structure/folder-limit.test.sh
 folder-limit-the-rule-comes-from-the-base	.github/workflows/tests.yml	git show "$base_commit:$path" > "$gate"	cp "$path" "$gate"	tests/quality/structure/folder-limit.test.sh
-
-# The provenance gate of the product .deb files (scripts/verify/verify-attestations.sh).
-verify-attestations-refusal-exits	scripts/verify/verify-attestations.sh	die() { echo "::error::verify-attestations: $*" >&2; exit 1; }	die() { echo "::error::verify-attestations: $*" >&2; }	tests/verify/verify-attestations.test.sh
-verify-attestations-hosted-runners	scripts/verify/verify-attestations.sh	--deny-self-hosted-runners > /dev/null	> /dev/null	tests/verify/verify-attestations.test.sh

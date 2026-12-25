@@ -95,6 +95,9 @@ jobs:
         ./tests/build/add-by-hash.test.sh
         ./tests/build/add-by-hash/add-by-hash-apt.test.sh
         ./tests/build/build-repo-expiry.test.sh
+        ./tests/publish/check-recovery-run.test.sh
+        ./tests/publish/keep-served-index.test.sh
+        ./tests/publish/served-index-lib.test.sh
         ./tests/publish/purge-cache.test.sh
         ./tests/publish/purge-cache/purge-cache-budget.test.sh
         ./tests/publish/purge-cache/purge-cache-guards.test.sh
@@ -126,6 +129,7 @@ jobs:
         ./tests/publication/publish/publish-workflow-index-baseline.test.sh
         ./tests/verify/check-index-baseline.test.sh
         ./tests/verify/read-publication-record.test.sh
+        ./tests/verify/read-publication-record/read-publication-record-recovery.test.sh
         ./tests/verify/write-publication-record.test.sh
         ./tests/publication/publish/publish-workflow-bootstrap.test.sh
         ./tests/publication/publish/publish-workflow-signing-key.test.sh
@@ -133,6 +137,11 @@ jobs:
         ./tests/publish/settle-pool-bytes.test.sh
         ./tests/publish/prune-installers.test.sh
         ./tests/publish/purge-cache/purge-cache-pruned.test.sh
+        ./tests/publish/republish-previous.test.sh
+        ./tests/publish/republish-previous-binding.test.sh
+        ./tests/publish/republish-previous-index.test.sh
+        ./tests/publish/republish-previous-record.test.sh
+        ./tests/publish/asset-caps.test.sh
         ./tests/publication/health-check/health-check-workflow.test.sh
         ./tests/verify/distro-floor.test.sh
         ./tests/verify/upgrade-floor.test.sh
@@ -167,6 +176,7 @@ jobs:
         ./tests/ci/policy/workflows/pull-request-runs-are-superseded.test.sh
         ./tests/ci/policy/workflows/matrices-fail-fast.test.sh
         ./tests/ci/policy/workflows/push-does-not-repeat-the-suite.test.sh
+        ./tests/ci/policy/workflows/recovery-workflow.test.sh
         ./tests/ci/reusable/reusable-empty-diff.test.sh
         ./tests/ci/reusable/reusable-dco.test.sh
         ./tests/quality/hygiene/check-editorconfig.test.sh
@@ -175,7 +185,6 @@ jobs:
         ./tests/ci/policy/workflow-shape.test.sh
         ./tests/ci/policy/persist-credentials.test.sh
         ./tests/ci/policy/workflows/skip-only-on-an-explicit-false.test.sh
-        ./tests/ci/policy/workflows/recovery-placeholder.test.sh
         ./tests/ci/policy/permissions-declared.test.sh
         ./tests/ci/policy/freshness-pr-scope.test.sh
         ./tests/ci/policy/scheduled-workflows-are-watched.test.sh

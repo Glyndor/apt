@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Execute the real prune against the shared readable S3 filesystem model.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../.."
 python3 - <<'PY'
 import json

@@ -21,13 +21,13 @@ baseline-same-date-other-bytes	scripts/verify/check-index-baseline.sh	elif date 
 baseline-accept-warns	scripts/verify/check-index-baseline.sh	    print(f"::warning::{message}")	    pass	tests/verify/check-index-baseline.test.sh
 baseline-accept-summary	scripts/verify/check-index-baseline.sh	    if summary:	    if False:	tests/verify/check-index-baseline.test.sh
 baseline-refuses	scripts/verify/check-index-baseline.sh	if reasons:	if False:	tests/verify/check-index-baseline.test.sh
-record-runs-listed	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot list the runs of the publish	|| true || { echo "::error::cannot list the runs of the publish	tests/verify/read-publication-record.test.sh
-record-runs-paginated	scripts/verify/read-publication-record.sh	gh api --paginate "repos/$REPO/actions/workflows/publish.yml/runs?	gh api "repos/$REPO/actions/workflows/publish.yml/runs?	tests/verify/read-publication-record.test.sh
+record-runs-listed	scripts/verify/read-publication-record.sh	echo "::error::cannot list the runs of the $what; what the last one served cannot be established" >&2	echo "::error::cannot list the runs of the $what; what the last one served cannot be established" >&2; exit 0	tests/verify/read-publication-record.test.sh
+record-runs-paginated	scripts/verify/read-publication-record.sh	gh api --paginate "repos/$REPO/actions/workflows/$workflow/runs?	gh api "repos/$REPO/actions/workflows/$workflow/runs?	tests/verify/read-publication-record.test.sh
 record-runs-ordered	scripts/verify/read-publication-record.sh	sort -t$'\t' -k1,1r -k2,2nr	cat	tests/verify/read-publication-record.test.sh
-record-run-path	scripts/verify/read-publication-record.sh	[ "$path" = .github/workflows/publish.yml ] &&	true &&	tests/verify/read-publication-record.test.sh
-record-run-branch	scripts/verify/read-publication-record.sh	[ "$branch" = main ] &&	true &&	tests/verify/read-publication-record.test.sh
-record-run-repository	scripts/verify/read-publication-record.sh	[ "$head" = "$REPO" ] || continue	true || continue	tests/verify/read-publication-record.test.sh
-record-run-event	scripts/verify/read-publication-record.sh	*) continue ;; esac	*) ;; esac	tests/verify/read-publication-record.test.sh
+record-run-path	scripts/verify/read-publication-record.sh	.github/workflows/publish.yml:schedule | .github/workflows/publish.yml:workflow_dispatch) ;;	*) false ;;	tests/verify/read-publication-record.test.sh
+record-run-branch	scripts/verify/read-publication-record.sh	[ "$1" = main ] &&	true &&	tests/verify/read-publication-record.test.sh
+record-run-repository	scripts/verify/read-publication-record.sh	[ "$2" = "$REPO" ] &&	true &&	tests/verify/read-publication-record.test.sh
+record-run-event	scripts/verify/read-publication-record.sh	.github/workflows/publish.yml:schedule |	.github/workflows/publish.yml:schedule_none |	tests/verify/read-publication-record.test.sh
 record-run-id	scripts/verify/read-publication-record.sh	[[ "$id" =~ ^[0-9]+$ ]] || {	true || {	tests/verify/read-publication-record.test.sh
 record-artifacts-listed	scripts/verify/read-publication-record.sh	|| { echo "::error::cannot list the artifacts of run $id"	|| true || { echo "::error::cannot list the artifacts of run $id"	tests/verify/read-publication-record.test.sh
 record-artifact-expired	scripts/verify/read-publication-record.sh	 and .expired == false	 and .expired != null	tests/verify/read-publication-record.test.sh

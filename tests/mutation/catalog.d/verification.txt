@@ -1,0 +1,107 @@
+# The guards of the checks that verify the product packages and the published archive before
+# they are served: scripts/verify/verify-debs.sh, verify-published.sh, verify-installers.sh and
+# verify-attestations.sh, and the ML-DSA-65 signature that the first of them reads. Same format
+# as tests/mutation/catalog.txt, which says what every field means.
+#
+# THE ML-DSA-65 GUARDS ONLY A REAL SIGNATURE REACHES
+#
+# The verify-debs-pq-* entries name tests/verify/verify-debs-hybrid.test.sh,
+# which needs no ML-DSA library. Three guards of the same check are reached only
+# by a real ML-DSA-65 signature: the cryptographic verification itself, the walk
+# over every configured key, and the refusal of a signature that does not
+# verify. tests/verify/verify-debs-mldsa.test.sh kills them, and it needs
+# cryptography 50.0.2, which CI installs only in that suite's own job. This
+# sweep runs on the runner's python3-cryptography, where that suite fails
+# without any mutation, so an entry naming it could not be run here. Each of
+# the three was deleted by hand and that suite went red for it.
+#
+verify-debs-reserved-filename	scripts/verify/verify-debs.sh	if [[ "$(basename "$deb")" == glyndor-archive-keyring* ]]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-reserved-control	scripts/verify/verify-debs.sh	if [ "$pkg" = "glyndor-archive-keyring" ]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-unreadable-control	scripts/verify/verify-debs.sh	if ! pkg="$(dpkg-deb -f "$verified" Package)"; then	if pkg="$(dpkg-deb -f "$verified" Package)"; false; then	tests/verify/verify-debs.test.sh
+verify-debs-package-mismatch	scripts/verify/verify-debs.sh	if [ "$pkg" != "$EXPECTED_PACKAGE" ]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-filename-prefix	scripts/verify/verify-debs.sh	if [[ "$(basename "$deb")" != "${EXPECTED_PACKAGE}_"* ]]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-version-mismatch	scripts/verify/verify-debs.sh	if [ "$upstream" != "$want" ] && [ "${ver#*:}" != "$want" ]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-unknown-option	scripts/verify/verify-debs.sh	-*) echo "::error::verify-debs.sh: unknown option $1" >&2; exit 2 ;;	-*) break ;;	tests/verify/verify-debs.test.sh
+verify-debs-misplaced-option	scripts/verify/verify-debs.sh	options go first" >&2; exit 2 ;;	options go first" >&2 ;;	tests/verify/verify-debs.test.sh
+verify-debs-require-tag	scripts/verify/verify-debs.sh	if [ "$REQUIRE_TAG" -eq 1 ] && [ -z "$EXPECTED_TAG" ]; then	if false; then	tests/verify/verify-debs.test.sh,tests/publication/publish/publish-workflow-verify-debs.test.sh
+verify-debs-revision-strip	scripts/verify/verify-debs.sh	if [ "$revision" != "$upstream" ] && [[ "$revision" =~ ^[0-9][0-9A-Za-z.+~]*$ ]]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-architecture	scripts/verify/verify-debs.sh	if [ -n "$claimed_arch" ] && [ "$claimed_arch" != "$ctrl_arch" ]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-opened-before-signature	scripts/verify/verify-debs.sh	sig="$deb.sig"	dpkg-deb -f "$deb" Package >/dev/null 2>&1 || true; sig="$deb.sig"	tests/verify/verify-debs.test.sh
+verify-debs-missing-signature	scripts/verify/verify-debs.sh	if [ ! -f "$sig" ]; then	if false; then	tests/verify/verify-debs.test.sh
+verify-debs-signature-length	scripts/verify/verify-debs.sh	if len(sig) != 64:	if False:	tests/verify/verify-debs.test.sh
+verify-debs-key-length	scripts/verify/verify-debs.sh	if len(key_bytes) != 32:	if False:	tests/verify/verify-debs.test.sh
+verify-debs-signature-size	scripts/verify/verify-debs.sh	if len(sig) > MAX_SIG_BYTES:	if False:	tests/verify/verify-debs.test.sh
+verify-debs-key-file-missing	scripts/verify/verify-debs.sh	[ -f "$KEY_FILE" ] || { echo "::error::release public key $KEY_FILE not found" >&2; exit 1; }	[ -f "$KEY_FILE" ] || true	tests/verify/verify-debs.test.sh
+verify-debs-no-keys	scripts/verify/verify-debs.sh	[ "${#KEYS[@]}" -ge 1 ] || { echo "::error::release public key $KEY_FILE has no keys" >&2; exit 1; }	[ "${#KEYS[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
+verify-debs-no-debs	scripts/verify/verify-debs.sh	[ "${#debs[@]}" -ge 1 ] || { echo "::error::no .deb files to verify in $DEBS_DIR" >&2; exit 1; }	[ "${#debs[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
+verify-debs-pq-required	scripts/verify/verify-debs.sh	if [ "$required" -eq 1 ] && [ ! -e "$pq_sig" ] && [ ! -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-required-match	scripts/verify/verify-debs.sh	[ "$name" = "$pkg" ] && required=1	true	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-sidecar-present	scripts/verify/verify-debs.sh	if [ -e "$pq_sig" ] || [ -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-no-key	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -eq 0 ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-key-file-check	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -ge 1 ] && ! mldsa check-keys "${MLDSA_KEYS[@]}"; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-key-length	scripts/verify/verify-debs.sh	if len(raw) != PUBLIC_KEY_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-key-base64	scripts/verify/verify-debs.sh	raw = base64.b64decode(b64, validate=True)	raw = base64.b64decode(b64, validate=False)	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-signature-length	scripts/verify/verify-debs.sh	if len(pq_sig) != SIGNATURE_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-signature-size	scripts/verify/verify-debs.sh	if len(pq_sig) > MAX_SIG_BYTES:	if False:	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-no-library	scripts/verify/verify-debs.sh	sys.exit(3)	sys.exit(0)	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-unreadable-list	scripts/verify/verify-debs.sh	|| { echo "::error::cannot read the required-products file $PQ_REQUIRED_FILE" >&2; exit 1; }	|| true	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-required-grammar	scripts/verify/verify-debs.sh	if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+.-]+$ ]]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-required-trim	scripts/verify/verify-debs.sh	pq_required="$(read_list "$PQ_REQUIRED_FILE" trim)" \	pq_required="$(read_list "$PQ_REQUIRED_FILE")" \	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-expected-package	scripts/verify/verify-debs.sh	if [ "${#PQ_REQUIRED[@]}" -ge 1 ] && [ -z "$EXPECTED_PACKAGE" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-published-absolute-path	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	. | .. | ./* | */./* | */. | */../* | ../* | */.. | *//*)	tests/verify/verify-published/verify-published-packages.test.sh,tests/verify/verify-published.test.sh
+verify-published-empty-segment	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /*)	tests/verify/verify-published/verify-published-packages.test.sh
+verify-published-index-cap	scripts/verify/verify-published.sh	if [ "$index_count" -gt "$MAX_ENTRIES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-bootstrap-sig	scripts/verify/verify-published.sh	if [ "$bootstrap_sig_ok" -ne 1 ]; then	if false; then	tests/verify/verify-published/verify-published-bootstrap.test.sh
+verify-debs-cannot-read-architecture-control-field	scripts/verify/verify-debs.sh	if ! ctrl_arch="$(dpkg-deb -f "$verified" Architecture)"; then	if ctrl_arch="$(dpkg-deb -f "$verified" Architecture)"; false; then	tests/verify/verify-debs-control-fields.test.sh
+verify-debs-cannot-read-version-control-field	scripts/verify/verify-debs.sh	if ! ver="$(dpkg-deb -f "$verified" Version)"; then	if ver="$(dpkg-deb -f "$verified" Version)"; false; then	tests/verify/verify-debs-control-fields.test.sh
+verify-debs-except-oserror-as-exc-sys	scripts/verify/verify-debs.sh	except OSError as exc:	except ZeroDivisionError as exc:	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-except-valueerror-base64-binascii-as	scripts/verify/verify-debs.sh	except (ValueError, base64.binascii.Error) as exc:	except ZeroDivisionError as exc:	tests/verify/verify-debs.test.sh
+verify-debs-local-release-trust-file-malformed	scripts/verify/verify-debs.sh	if [ "$python_rc" -ne 0 ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-no-library-refused	scripts/verify/verify-debs.sh	echo "::error::cannot verify the ML-DSA-65 signature of $(basename "$deb"): the installed cryptography has no ML-DSA support; refusing rather than skipping it" >&2	continue	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-signature-verify	scripts/verify/verify-debs.sh	key.verify(sig, data)	pass	tests/verify/verify-debs.test.sh
+verify-installers-installer-content-differs-at-url	scripts/verify/verify-installers.sh	if ! cmp -s "$EXPECTED/$product" "$body"; then	if false; then	tests/verify/verify-installers.test.sh
+verify-installers-installer-transfer-failed-at-url	scripts/verify/verify-installers.sh	if ! curl -fsS --connect-timeout 10 --max-time 30 "$url" -o "$body"; then	if false; then	tests/verify/verify-installers.test.sh
+verify-installers-invalid-installer-product-product	scripts/verify/verify-installers.sh	*[!a-z0-9.+-]* | '' | [!a-z0-9]* | ?)	__mutation_never_matches__)	tests/verify/verify-installers.test.sh
+verify-installers-missing-generated-installer-for-product	scripts/verify/verify-installers.sh	[ -s "$EXPECTED/$product" ] || {	[ -s "$EXPECTED/$product" ] || true || {	tests/verify/verify-installers.test.sh
+verify-installers-no-installers-verify-2-exit	scripts/verify/verify-installers.sh	[ "$#" -gt 0 ] || { echo '::error::no installers to verify' >&2; exit 1; }	[ "$#" -gt 0 ] || true || { echo '::error::no installers to verify' >&2; exit 1; }	tests/verify/verify-installers.test.sh
+verify-published-attempts-integer	scripts/verify/verify-published.sh	case "$ATTEMPTS" in '' | *[!0-9]*) echo "::error::attempts must be a positive integer, got '$ATTEMPTS'" >&2; exit 1 ;; esac	:	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-attempts-must-be-at-least	scripts/verify/verify-published.sh	[ "$ATTEMPTS" -ge 1 ] || { echo "::error::attempts must be at least 1" >&2; exit 1; }	[ "$ATTEMPTS" -ge 1 ] || true || { echo "::error::attempts must be at least 1" >&2; exit 1; }	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-budget-must-be-at-least	scripts/verify/verify-published.sh	[ "$BUDGET" -ge 1 ] || { echo "::error::budget must be at least 1 second" >&2; exit 1; }	[ "$BUDGET" -ge 1 ] || true || { echo "::error::budget must be at least 1 second" >&2; exit 1; }	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-could-not-fetch-base-url	scripts/verify/verify-published.sh	if ! fetch "$BASE_URL/$DIST_PATH/InRelease" "$WORK/InRelease"; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-could-not-fetch-detached-release	scripts/verify/verify-published.sh	if ! fetch "$BASE_URL/$DIST_PATH/Release" "$WORK/Release" \	if false && ! fetch "$BASE_URL/$DIST_PATH/Release" "$WORK/Release" \	tests/verify/verify-published.test.sh
+verify-published-declared-packages-index-work-pool	scripts/verify/verify-published.sh	declared_packages "$index" >> "$WORK/pool-entries" || exit 1	declared_packages "$index" >> "$WORK/pool-entries" || true || exit 1	tests/verify/verify-published/verify-published-packages.test.sh
+verify-published-delay-integer	scripts/verify/verify-published.sh	case "$DELAY" in '' | *[!0-9]*) echo "::error::delay must be a non-negative integer, got '$DELAY'" >&2; exit 1 ;; esac	:	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-expected-inrelease-sha256-must-be	scripts/verify/verify-published.sh	if [ "$#" -ge 6 ] && ! [[ "$EXPECTED_INRELEASE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then	if false; then	tests/verify/verify-published/verify-published-build.test.sh
+verify-published-inrelease-does-not-match-published	scripts/verify/verify-published.sh	if [ "$attempt" -ge "$ATTEMPTS" ] || [ "$(elapsed)" -ge "$BUDGET" ]; then	if false; then	tests/verify/verify-published/verify-published-build.test.sh
+verify-published-inrelease-signature-verification-failed-served	scripts/verify/verify-published.sh	if ! verify_clearsigned "$WORK/InRelease" "$WORK/InRelease.body"; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-label-declares-path-that-not	scripts/verify/verify-published.sh	. | .. | ./* | */./* | */. | */../* | ../* | */.. | /* | *//*)	__mutation_never_matches__)	tests/verify/verify-published.test.sh
+verify-published-label-declares-path-with-unexpected	scripts/verify/verify-published.sh	*[!A-Za-z0-9._/+~-]*)	__mutation_never_matches__)	tests/verify/verify-published/verify-published-packages.test.sh
+verify-published-release-gpg-does-not-verify	scripts/verify/verify-published.sh	if ! gpg --batch --verify "$WORK/Release.gpg" "$WORK/Release" 2>/dev/null; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-release-inrelease-declare-different-files	scripts/verify/verify-published.sh	if ! diff -q <(declared_files "$WORK/InRelease.body") <(declared_files "$WORK/Release") >/dev/null; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-signed-index-declares-no-sha256	scripts/verify/verify-published.sh	if [ "$index_count" -eq 0 ]; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-two-signed-label-paths-map	scripts/verify/verify-published.sh	if [ -n "$shadowed" ]; then	if false; then	tests/verify/verify-published/verify-published-collision.test.sh
+verify-published-verified-indices-declare-no-keyring	scripts/verify/verify-published.sh	if [ ! -s "$WORK/bootstrap-entry" ]; then	if false; then	tests/verify/verify-published/verify-published-bootstrap.test.sh
+verify-published-verified-indices-declare-no-packages	scripts/verify/verify-published.sh	if [ "$pool_count" -eq 0 ]; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-verified-indices-declare-pool-bytes	scripts/verify/verify-published.sh	if [ "$pool_bytes" -gt "$MAX_POOL_BYTES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-pool-cap	scripts/verify/verify-published.sh	if [ "$pool_count" -gt "$MAX_ENTRIES" ]; then	if false; then	tests/verify/verify-published/verify-published-budget.test.sh
+verify-published-entry-unreachable	scripts/verify/verify-published.sh	if ! fetch "$url" "$dest" "$max_bytes"; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-entry-size	scripts/verify/verify-published.sh	if [ "$got_size" != "$want_size" ]; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-entry-hash	scripts/verify/verify-published.sh	if [ "$got_hash" != "$want_hash" ]; then	if false; then	tests/verify/verify-published.test.sh
+verify-published-by-hash-value	scripts/verify/verify-published.sh	echo "::error::the signed index says 'Acquire-By-Hash: $by_hash', and this archive writes only 'yes'" >&2	exit 0	tests/verify/verify-published/verify-published-by-hash.test.sh
+verify-published-by-hash-leg	scripts/verify/verify-published.sh	verify_set "by-hash index file(s)" "$WORK/by-hash-entries" "$DIST_PATH" "$MAX_INDEX_BYTES" ""	:	tests/verify/verify-published/verify-published-by-hash.test.sh
+verify-debs-pq-state-reported	scripts/verify/verify-debs.sh	echo "ML-DSA-65 second signature: ${#MLDSA_KEYS[@]} public key(s) configured in	: "ML-DSA-65 second signature: ${#MLDSA_KEYS[@]} public key(s) configured in	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-anchor-bytes	scripts/verify/verify-debs.sh	[ "$stray" -eq 0 ] || {	[ "$stray" -eq 0 ] || true || {	tests/verify/verify-debs-anchor-bytes.test.sh
+verify-debs-anchor-checked	scripts/verify/verify-debs.sh	ascii_only "$anchor" || exit 1	ascii_only "$anchor" || true	tests/verify/verify-debs-anchor-bytes.test.sh
+verify-debs-anchor-three-files	scripts/verify/verify-debs.sh	for anchor in "$KEY_FILE" "$MLDSA_KEY_FILE" "$PQ_REQUIRED_FILE"; do	for anchor in "$KEY_FILE"; do	tests/verify/verify-debs-anchor-bytes.test.sh
+verify-debs-anchor-cr-counted	scripts/verify/verify-debs.sh	tr -d ' -~\n' < 	tr -d ' -~\n\r' < 	tests/verify/verify-debs-anchor-bytes.test.sh
+verify-debs-private-dir	scripts/verify/verify-debs.sh	|| { echo "::error::cannot create a private directory to hold the verified packages" >&2; exit 1; }	|| true	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-copy-not-kept	scripts/verify/verify-debs.sh	sys.exit(4)	sys.exit(1)	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-copy-not-kept-message	scripts/verify/verify-debs.sh	elif [ "$python_rc" -eq 4 ]; then	elif false; then	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-copy-is-the-buffer	scripts/verify/verify-debs.sh	copy.write(data)	copy.write(b"")	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-changed-while-verified	scripts/verify/verify-debs.sh	if ! cmp -s "$deb" "$verified"; then	if false; then	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-package-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Package	dpkg-deb -f "$deb" Package	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-version-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Version	dpkg-deb -f "$deb" Version	tests/verify/verify-debs-same-bytes.test.sh
+verify-debs-architecture-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f "$verified" Architecture	dpkg-deb -f "$deb" Architecture	tests/verify/verify-debs-same-bytes.test.sh
+# The provenance gate of the product .deb files (scripts/verify/verify-attestations.sh).
+verify-attestations-refusal-exits	scripts/verify/verify-attestations.sh	die() { echo "::error::verify-attestations: $*" >&2; exit 1; }	die() { echo "::error::verify-attestations: $*" >&2; }	tests/verify/verify-attestations.test.sh
+verify-attestations-hosted-runners	scripts/verify/verify-attestations.sh	--deny-self-hosted-runners > /dev/null	> /dev/null	tests/verify/verify-attestations.test.sh

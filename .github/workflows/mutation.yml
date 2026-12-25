@@ -129,14 +129,18 @@ jobs:
     # request that makes a fragment outgrow it, and the one that adds a file of the catalogue that is
     # not listed here. A pull request runs a fraction: each fragment runs only the selected entries
     # that it holds, and ends at once when it holds none. A fragment that fails does not stop the rest.
-    # tests/ci/policy/mutation-sweep-is-split-and-bounded.test.sh holds all of it.
+    # tests/ci/policy/mutation-workflow.test.sh holds all of it.
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - fragment: tests/mutation/catalog.txt
-            minutes: 55
+            minutes: 44
+          - fragment: tests/mutation/catalog.d/verification.txt
+            minutes: 45
+          - fragment: tests/mutation/catalog.d/release-and-install.txt
+            minutes: 33
           - fragment: tests/mutation/catalog.d/callers.txt
             minutes: 10
           - fragment: tests/mutation/catalog.d/hygiene.txt
@@ -163,6 +167,8 @@ jobs:
             minutes: 10
           - fragment: tests/mutation/catalog.d/dependabot-merge.txt
             minutes: 20
+          - fragment: tests/mutation/catalog.d/publication-recovery.txt
+            minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
