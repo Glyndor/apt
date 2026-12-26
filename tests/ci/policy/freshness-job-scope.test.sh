@@ -98,7 +98,7 @@ want = {"dependabot-freshness": "dependabot", "freshness-publish": "schedule",
         "freshness-unpublished-release": "schedule",
         "freshness-itself": "schedule", "freshness-drift": "schedule",
         "freshness-retry": "schedule",
-        "freshness-mutation": "schedule",
+        "freshness-mutation": "schedule", "freshness-dependabot-merge": "schedule",
         "suite-on-main": "suite", "tool-versions": "tools"}
 jobs = doc["jobs"]
 bad = []
