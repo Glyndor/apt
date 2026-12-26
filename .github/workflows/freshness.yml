@@ -327,6 +327,19 @@ jobs:
       workflow: mutation.yml
       max-age-days: 15
 
+  # A daily cron, so three days: the rule above for a daily schedule. The merge pass runs at 03:19 UTC,
+  # and a pass with nothing to merge ends green, so a successful scheduled run is on record each day.
+  freshness-dependabot-merge:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.schedule != 'false' }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/reusable-schedule-freshness.yml
+    with:
+      workflow: dependabot-merge.yml
+      max-age-days: 3
+
   # Reports the verdict of the suite on main, which nothing else does.
   #
   # Measured 2026-09-06: `Tests` failed on main in two of the three channel

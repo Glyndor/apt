@@ -5,6 +5,10 @@ name: Dependabot merge
 # signatures wait for a person. It runs from main, reads the pull request through the API and checks
 # none of it out.
 on:
+  # Every day at 03:19 UTC, a minute no other workflow of this repository takes. Each pass merges at
+  # most one update; a pass with no open Dependabot pull request ends green in seconds and writes to no issue.
+  schedule:
+    - cron: "19 3 * * *"
   workflow_dispatch:
 
 permissions:
