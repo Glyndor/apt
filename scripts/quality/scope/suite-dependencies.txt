@@ -97,6 +97,7 @@ tests/quality/hygiene/check-editorconfig.test.sh -
 tests/quality/coverage/check-test-coverage.test.sh -
 tests/quality/hygiene/check-commit-identity.test.sh -
 tests/quality/hygiene/check-secrets.test.sh -
+tests/quality/hygiene/check-secrets-history.test.sh -
 tests/quality/scope/ci-job-scope-suites.test.sh -
 tests/quality/scope/ci-job-scope-suite-needed.test.sh -
 tests/quality/scope/ci-job-scope-packages.test.sh -

@@ -761,6 +761,10 @@ tests/quality/hygiene/check-secrets.test.sh
 	scripts/quality/hygiene/check-secrets.sh
 	tests/quality/**
 
+tests/quality/hygiene/check-secrets-history.test.sh
+	scripts/quality/hygiene/check-secrets.sh
+	tests/quality/**
+
 tests/quality/scope/ci-job-scope.test.sh
 	scripts/quality/scope/ci-job-scope.sh
 	tests/quality/**
