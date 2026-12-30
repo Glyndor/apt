@@ -1,0 +1,8 @@
+# Additional packages that a product's release carries, served besides the product's own.
+# One entry per line: <product>=<package>:<arch>
+#   <product>  a name of PRODUCTS; the release, tag and version are that product's
+#   <package>  <product>-<something>
+#   <arch>     one of ARCHITECTURES, or all
+# Read by publish.yml and by the recovery through extra-packages.sh. Lines that start with # and empty lines are
+# ignored. No entry means no additional package; a missing or unreadable file stops the run. See
+# docs/product-contract.md.

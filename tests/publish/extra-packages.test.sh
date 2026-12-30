@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The additional packages of EXTRA_PACKAGES, through publish.yml's own download and signature steps.
+# The additional packages of scripts/publish/extra-packages.txt, through publish.yml's own download and signature steps.
 #
 # Both `run:` blocks are read out of the workflow and run in a sandbox, against a stubbed `gh` that serves a release
 # directory of real, signed .deb files. So a case says what the archive would admit from a given release, with the
@@ -123,22 +123,24 @@ release() { # <name> [<Package> <Version> <Architecture> of the extra] -> a rele
 	echo "$d"
 }
 
-run() { # <release dir> <EXTRA_PACKAGES> [<PRODUCTS>]: the download step; sets rc, box and $WORK/out
+run() { # <release dir> <list file content> [<PRODUCTS>]: the download step; sets rc, box and $WORK/out
 	box="$(mktemp -d "$WORK/box.XXXXXX")"
 	mkdir -p "$box/scripts/publish" "$box/scripts/verify" "$box/keyring"
 	cp "$HERE/scripts/publish/asset-caps.sh" "$HERE/scripts/publish/extra-packages.sh" "$box/scripts/publish/"
 	cp "$HERE/scripts/verify/verify-debs.sh" "$box/scripts/verify/"
 	cp "$WORK/key.b64" "$box/keyring/glyndor-release-ed25519.b64"
+	printf '%s\n' "$2" > "$box/scripts/publish/extra-packages.txt"
 	: > "$WORK/calls"
 	rc=0
 	(cd "$box" && RELEASE="$1" TAG="${TAG:-v1.0.0}" CALLS="$WORK/calls" PATH="$WORK/bin:$PATH" GH_TOKEN=x \
-		PRODUCTS="${3:-epistle:amd64}" ARCHITECTURES="amd64 arm64" EXTRA_PACKAGES="$2" \
+		PRODUCTS="${3:-epistle:amd64}" ARCHITECTURES="amd64 arm64" \
 		bash "$WORK/download.sh") > "$WORK/out" 2>&1 || rc=$?
 }
 
-verify() { # <EXTRA_PACKAGES>: the signature step over what the last run downloaded; sets rc
+verify() { # <list file content>: the signature step over what the last run downloaded; sets rc
 	rc=0
-	(cd "$box" && PRODUCTS="epistle:amd64" ARCHITECTURES="amd64 arm64" EXTRA_PACKAGES="$1" \
+	printf '%s\n' "$1" > "$box/scripts/publish/extra-packages.txt"
+	(cd "$box" && PRODUCTS="epistle:amd64" ARCHITECTURES="amd64 arm64" \
 		bash "$WORK/verify.sh") > "$WORK/out" 2>&1 || rc=$?
 }
 
@@ -175,13 +177,46 @@ check "with an empty list the release is read as before" "0" "$rc"
 check "with the same calls as a release without the asset" "$calls_alone" "$(cat "$WORK/calls")"
 check "and the undeclared asset is left where it is" "epistle" "$(cd "$box/debs" && echo *)"
 
+# --- the list file -----------------------------------------------------------------------------------------------
+run "$good" "# $ONE
+  # <product>=<package>:<arch>
+
+$ONE"
+check "a list with comment lines and blank lines is read" "0" "$rc"
+check "and its entry is downloaded" "1" "$([ -f "$box/debs/epistle-sendmail/epistle-sendmail_1.0.0_all.deb" ] && echo 1 || echo 0)"
+run "$good" "# $ONE"
+check "a commented out entry declares nothing" "epistle" "$(cd "$box/debs" && echo *)"
+
+mkdir -p "$WORK/nocat"
+# Only the list cannot be read: the steps read other files with cat.
+printf '#!/bin/sh\ncase "$*" in *extra-packages.txt) exit 1 ;; esac\nPATH=/usr/bin:/bin exec cat "$@"\n' > "$WORK/nocat/cat"
+chmod +x "$WORK/nocat/cat"
+stops() { # <description> <step file> <command that breaks the list, or nothing> [<PATH prefix>]
+	run "$good" "$ONE"
+	: > "$WORK/calls"
+	eval "$3"
+	rc=0
+	(cd "$box" && RELEASE="$good" TAG=v1.0.0 CALLS="$WORK/calls" PATH="${4:-}$WORK/bin:$PATH" GH_TOKEN=x \
+		PRODUCTS="epistle:amd64" ARCHITECTURES="amd64 arm64" bash "$2") > "$WORK/out" 2>&1 || rc=$?
+	check "$1 stops the run" "1" "$rc"
+	check "$1: it says the list cannot be read" "1" "$(said 'cannot read scripts/publish/extra-packages.txt')"
+	check "$1: before any call to gh" "0" "$(wc -l < "$WORK/calls")"
+}
+# shellcheck disable=SC2016 # expanded by the eval in stops, where box exists
+LIST='"$box/scripts/publish/extra-packages.txt"'
+for step in download verify; do
+	stops "$step step, no list file" "$WORK/$step.sh" "rm $LIST"
+	stops "$step step, a list that is no file" "$WORK/$step.sh" "rm $LIST; mkdir $LIST"
+	stops "$step step, a list that cannot be read" "$WORK/$step.sh" "" "$WORK/nocat:"
+done
+
 # --- missing ----------------------------------------------------------------------------------------------------
 for gone in epistle-sendmail_1.0.0_all.deb epistle-sendmail_1.0.0_all.deb.sig; do
 	d="$(release "no-$gone")"
 	rm "$d/$gone"
 	run "$d" "$ONE"
 	check "a release without $gone fails the run" "1" "$rc"
-	check "and says the declared extra is missing" "1" "$(said 'declared in EXTRA_PACKAGES; refusing to publish')"
+	check "and says the declared extra is missing" "1" "$(said 'declared in extra-packages.txt; refusing to publish')"
 done
 
 # --- the same caps and the same tag -------------------------------------------------------------------------------
@@ -240,7 +275,7 @@ check "an extra of a product that requires the second signature is refused witho
 check "and named, though only its product is listed" "1" "$(said 'epistle-sendmail requires the hybrid release signature')"
 
 # --- entries refused before any download ----------------------------------------------------------------------------
-refused_entry() { # <description> <EXTRA_PACKAGES> <message>
+refused_entry() { # <description> <list file content> <message>
 	run "$good" "$2" "epistle:amd64 epistle-panel:all podup"
 	check "$1 is refused" "1" "$rc"
 	check "$1: for that reason" "1" "$(said "$3")"

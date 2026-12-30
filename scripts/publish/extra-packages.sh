@@ -1,18 +1,29 @@
 #!/usr/bin/env bash
-# The additional packages a product's release carries, declared in EXTRA_PACKAGES as space separated
+# The additional packages a product's release carries, declared in extra-packages.txt, beside this file, as
 # "<product>=<package>:<arch>" entries. publish.yml and the recovery (republish-previous.sh) read the list here, so
 # both refuse the same entries. An extra is downloaded into debs/<package>, never into the product's directory: each
 # directory is verified against the one package name it is called after. Sourced, not run.
 
-# parse_extra_packages <list> <products> <architectures>: fills EXTRA_ENTRIES with "<product> <package> <arch>", or
-# refuses the whole list. <products> is PRODUCTS, "<name>" or "<name>:<arch>,<arch>" entries.
+EXTRA_PACKAGES_FILE="${BASH_SOURCE[0]%.sh}.txt"
+
+# parse_extra_packages <products> <architectures>: fills EXTRA_ENTRIES with "<product> <package> <arch>", or
+# refuses the whole list. A list that cannot be read is refused, never taken as an empty one. <products> is PRODUCTS, "<name>" or "<name>:<arch>,<arch>" entries.
 parse_extra_packages() {
 	local LC_ALL=C
-	local list="$1" products="$2" architectures="$3"
+	local products="$1" architectures="$2"
+	local list line
 	local -a entries=() names=()
 	local entry spec product package arch prior other_product other_package other_arch
 	local shape='^([a-z0-9][a-z0-9+.-]*)=([a-z0-9][a-z0-9+.-]+):([a-z0-9]+)$'
 	EXTRA_ENTRIES=()
+	if [ ! -f "$EXTRA_PACKAGES_FILE" ] || ! list="$(cat -- "$EXTRA_PACKAGES_FILE")"; then
+		echo "::error::cannot read $EXTRA_PACKAGES_FILE, the list of additional packages; refusing to go on without it"
+		return 1
+	fi
+	line=$'(^|\n)[[:blank:]]*#[^\n]*'
+	while [[ "$list" =~ $line ]]; do
+		list="${list/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}"}"
+	done
 	# read, not an unquoted expansion: an entry is never taken as a glob.
 	read -r -d '' -a entries <<< "$list" || true
 	for spec in $products; do
@@ -20,7 +31,7 @@ parse_extra_packages() {
 	done
 	for entry in "${entries[@]}"; do
 		if ! [[ "$entry" =~ $shape ]]; then
-			echo "::error::EXTRA_PACKAGES entry '$entry' is not <product>=<package>:<arch>"
+			echo "::error::extra-packages.txt entry '$entry' is not <product>=<package>:<arch>"
 			return 1
 		fi
 		product="${BASH_REMATCH[1]}"
@@ -29,27 +40,27 @@ parse_extra_packages() {
 		case " ${names[*]} " in
 			*" $product "*) ;;
 			*)
-				echo "::error::EXTRA_PACKAGES entry '$entry' names a product that is not in PRODUCTS (${names[*]})"
+				echo "::error::extra-packages.txt entry '$entry' names a product that is not in PRODUCTS (${names[*]})"
 				return 1
 				;;
 		esac
 		case " $architectures all " in
 			*" $arch "*) ;;
 			*)
-				echo "::error::EXTRA_PACKAGES entry '$entry' declares architecture $arch, which is not in ARCHITECTURES ($architectures) or all"
+				echo "::error::extra-packages.txt entry '$entry' declares architecture $arch, which is not in ARCHITECTURES ($architectures) or all"
 				return 1
 				;;
 		esac
 		case "$package" in
 			"$product"-?*) ;;
 			*)
-				echo "::error::EXTRA_PACKAGES entry '$entry': an extra of $product must be named $product-<something>"
+				echo "::error::extra-packages.txt entry '$entry': an extra of $product must be named $product-<something>"
 				return 1
 				;;
 		esac
 		case " ${names[*]} " in
 			*" $package "*)
-				echo "::error::EXTRA_PACKAGES entry '$entry' carries the name of a product in PRODUCTS"
+				echo "::error::extra-packages.txt entry '$entry' carries the name of a product in PRODUCTS"
 				return 1
 				;;
 		esac
@@ -57,11 +68,11 @@ parse_extra_packages() {
 			read -r other_product other_package other_arch <<< "$prior"
 			[ "$other_package" = "$package" ] || continue
 			if [ "$other_product" != "$product" ]; then
-				echo "::error::EXTRA_PACKAGES declares $package for both $other_product and $product"
+				echo "::error::extra-packages.txt declares $package for both $other_product and $product"
 				return 1
 			fi
 			if [ "$other_arch" = "$arch" ] || [ "$other_arch" = all ] || [ "$arch" = all ]; then
-				echo "::error::EXTRA_PACKAGES declares $package more than once for the same architecture"
+				echo "::error::extra-packages.txt declares $package more than once for the same architecture"
 				return 1
 			fi
 		done
@@ -115,7 +126,7 @@ download_extra_packages() {
 			esac
 		done <<< "$assets"
 		if [ -z "$has_deb" ] || [ -z "$has_sig" ]; then
-			echo "::error::Glyndor/$product's $tag release does not carry $deb and $deb.sig, declared in EXTRA_PACKAGES; refusing to publish an archive without it"
+			echo "::error::Glyndor/$product's $tag release does not carry $deb and $deb.sig, declared in extra-packages.txt; refusing to publish an archive without it"
 			return 1
 		fi
 		dir="debs/$package"

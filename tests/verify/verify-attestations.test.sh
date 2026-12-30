@@ -114,12 +114,13 @@ run_step() { # <step file> -> sets rc, in a sandbox holding one product release
 	rm -rf "$d"; mkdir -p "$d/scripts/verify" "$d/scripts/publish" "$d/debs/podup" "$d/debs/podup-extra" "$d/tags"
 	cp "$SCRIPT" "$d/scripts/verify/"
 	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	echo "${EXTRA:-}" > "$d/scripts/publish/extra-packages.txt"
 	: > "$d/debs/podup/podup_1.0.0_amd64.deb"
 	: > "$d/debs/podup-extra/podup-extra_1.0.0_all.deb"
 	echo v1.0.0 > "$d/tags/podup"
 	: > "$GH_LOG"
 	rc=0
-	(cd "$d" && PRODUCTS="podup:amd64" ARCHITECTURES="amd64" EXTRA_PACKAGES="${EXTRA:-}" bash "$1" > "$WORK/out" 2>&1) || rc=$?
+	(cd "$d" && PRODUCTS="podup:amd64" ARCHITECTURES="amd64" bash "$1" > "$WORK/out" 2>&1) || rc=$?
 }
 
 extract "$WF" > "$WORK/step.sh"

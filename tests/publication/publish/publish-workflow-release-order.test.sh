@@ -14,7 +14,7 @@
 # the workflow with the call replaced by `true` and with `|| true` after it, and
 # the refusal has to pass there, so it is shown to come from the call.
 #
-# The same step also compares every package of EXTRA_PACKAGES, under its own
+# The same step also compares every package of extra-packages.txt, under its own
 # name. Those cases run the real script against an unsigned index behind a
 # stand-in for gpgv: the signature is check-release-order.test.sh's case.
 #
@@ -61,6 +61,7 @@ sandbox() { # $1=name $2=pinned tag or "-" for none -> prints the directory
 	local d="$WORK/$1"
 	mkdir -p "$d/scripts/publish" "$d/scripts/verify" "$d/tags"
 	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	: > "$d/scripts/publish/extra-packages.txt"
 	cat > "$d/scripts/verify/check-release-order.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s %s %s\n' "$1" "$2" "$3" >> calls.log
@@ -72,7 +73,7 @@ STUB
 }
 
 run_step() { # $1=sandbox $2=step file -> rc
-	(cd "$1" && PRODUCTS="podup:x" ARCHITECTURES="amd64" EXTRA_PACKAGES="" ARCHIVE_URL="https://archive.example" bash "$2" >"$WORK/out" 2>&1)
+	(cd "$1" && PRODUCTS="podup:x" ARCHITECTURES="amd64" ARCHIVE_URL="https://archive.example" bash "$2" >"$WORK/out" 2>&1)
 }
 
 extract "$WF" > "$WORK/step.sh"
@@ -117,6 +118,7 @@ extra() { # <name> <served extra version or "-"> <next extra version> -> sets rc
 	local d="$WORK/extra-$1" index
 	mkdir -p "$d/scripts/publish" "$d/scripts/verify" "$d/keyring" "$d/tags" "$d/site/dists/stable/main/binary-amd64"
 	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	echo "podup=podup-extra:all" > "$d/scripts/publish/extra-packages.txt"
 	cp "$HERE/scripts/verify/check-release-order.sh" "$d/scripts/verify/"
 	printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/verify/check-index-baseline.sh"
 	: > "$d/keyring/glyndor-apt-key.asc"
@@ -129,7 +131,7 @@ extra() { # <name> <served extra version or "-"> <next extra version> -> sets rc
 	printf 'Architectures: amd64\nSHA256:\n %s %s main/binary-amd64/Packages\n' \
 		"$(sha256sum "$index" | cut -d' ' -f1)" "$(stat -c%s "$index")" > "$d/site/dists/stable/InRelease"
 	rc=0
-	(cd "$d" && PATH="$WORK/bin:$PATH" PRODUCTS="podup" ARCHITECTURES="amd64" EXTRA_PACKAGES="podup=podup-extra:all" \
+	(cd "$d" && PATH="$WORK/bin:$PATH" PRODUCTS="podup" ARCHITECTURES="amd64" \
 		ARCHIVE_URL="file://$d/site" bash "$WORK/step.sh" > "$WORK/out" 2>&1) || rc=$?
 }
 

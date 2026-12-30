@@ -22,7 +22,7 @@
 # uploaded, and --verify purges the edge and reads the archive back. --prepare does everything up to and including the
 # signature, attestation and control-field checks, and holds no archive key: it downloads and parses the release
 # assets. It leaves in <dir>:
-#   names         the packages, one per line: the products in --products order, then the extras of EXTRA_PACKAGES
+#   names         the packages, one per line: the products in --products order, then the extras of extra-packages.txt
 #   extras        only with extras: their names, which get no page under /install/
 #   rows.tsv      the package set it proved: product, version, arch, pool path, sha256 (tab-separated)
 #   debs/<product>/<product>_<version>_<arch>.deb   the .deb files the rows name
@@ -227,13 +227,13 @@ prepare_state() {
 		fi
 	done
 
-	# The extras of EXTRA_PACKAGES follow the products in names, so a product's release is chosen before its extras are
+	# The extras of extra-packages.txt follow the products in names, so a product's release is chosen before its extras are
 	# looked for in it. repo_of is the product whose repository and release a package comes from.
 	declare -A repo_of
 	for name in "${names[@]}"; do
 		repo_of[$name]="$name"
 	done
-	parse_extra_packages "${EXTRA_PACKAGES:-}" "$products" "$archs" || exit 1
+	parse_extra_packages "$products" "$archs" || exit 1
 	local -a extras=()
 	local entry owner package extra_arch repo listed_in
 	for entry in "${EXTRA_ENTRIES[@]}"; do
@@ -290,7 +290,7 @@ prepare_state() {
 	done 3< "$WORK/rows-sorted"
 	for name in "${names[@]}"; do
 		listed_in=--products
-		[ "${repo_of[$name]}" = "$name" ] || listed_in=EXTRA_PACKAGES
+		[ "${repo_of[$name]}" = "$name" ] || listed_in=extra-packages.txt
 		[ -n "${version_of[$name]:-}" ] || fail "the roster changed since that publication: $listed_in names $name, which the previous index does not hold; the recovery has to wait until the roster is the one that index held, or the bad publication is corrected by publishing forward"
 	done
 

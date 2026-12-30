@@ -73,18 +73,22 @@ signature becomes mandatory for it.
 
 A product's release can carry a package besides the product's own, such as
 `epistle-sendmail` in the releases of epistle. The archive serves it only when it
-is declared in the `EXTRA_PACKAGES` line, which holds entries
-`<product>=<package>:<arch>` separated by spaces and is empty while there are
-none. An asset that nobody declares is ignored.
+is declared in `scripts/publish/extra-packages.txt`, one
+`<product>=<package>:<arch>` entry per line; the file holds no entry while there
+are none. An asset that nobody declares is ignored.
 
 ### How to declare one
 
-Set the same line in `.github/workflows/publish.yml` and
-`.github/workflows/recover.yml`, with the first release that carries the package:
+Add a line to `scripts/publish/extra-packages.txt`, with the first release that
+carries the package:
 
-```yaml
-EXTRA_PACKAGES: "epistle=epistle-sendmail:all"
+```text
+epistle=epistle-sendmail:all
 ```
+
+The publish and the recovery read that one file. Lines that start with `#` are
+comments. A missing or unreadable file stops the run; it does not mean that there
+are no additional packages.
 
 - The product is an entry of `PRODUCTS`. The architecture is one of
   `ARCHITECTURES`, or `all`. A package built per architecture takes one entry for

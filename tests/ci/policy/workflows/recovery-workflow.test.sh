@@ -163,7 +163,7 @@ if re.search(r'\bcurl\b', text):
     out.append('the workflow makes a curl request of its own')
 
 # The roster and the URL are the publication's: a recovery that repeats them must repeat them exactly.
-for key in ('ARCHIVE_URL', 'PRODUCTS', 'EXTRA_PACKAGES'):
+for key in ('ARCHIVE_URL', 'PRODUCTS'):
     if wf.get('env', {}).get(key) != pub.get('env', {}).get(key):
         out.append(f'{key} of recover.yml differs from publish.yml: the recovery would publish another roster')
 

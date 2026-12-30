@@ -168,6 +168,7 @@ run_step() { # $1=tag  $2=assets text  $3=products  $4=archs
 	mkdir -p "$work/scripts/publish"
 	cp "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/publish/asset-caps.sh" "$work/scripts/publish/"
 	cp "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/publish/extra-packages.sh" "$work/scripts/publish/"
+	: > "$work/scripts/publish/extra-packages.txt"
 	(
 		cd "$work" || exit 1
 		PRODUCTS="$products" ARCHITECTURES="$archs" GH_TOKEN="x" \

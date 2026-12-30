@@ -77,6 +77,7 @@ sandbox() { # $1=name $2=good|bad -> prints the directory
 	cp "$HERE/scripts/verify/verify-debs.sh" "$d/scripts/verify/"
 	mkdir -p "$d/scripts/publish"
 	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	: > "$d/scripts/publish/extra-packages.txt"
 	cp "$WORK/key.b64" "$d/keyring/glyndor-release-ed25519.b64"
 	printf 'Package: podup\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Glyndor <packages@glyndor.net>\nDescription: fixture\n' > "$root/DEBIAN/control"
 	dpkg-deb --root-owner-group --build "$root" "$d/debs/podup/podup_1.0.0_amd64.deb" >/dev/null

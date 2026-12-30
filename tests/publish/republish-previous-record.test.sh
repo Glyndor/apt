@@ -254,19 +254,24 @@ with tempfile.TemporaryDirectory() as temp:
           and 'read-back' not in steps,
           'a mixed-escape spelling of a removed package that still answers 200 fails the step, and that URL is named')
 
-    # --- an extra package of EXTRA_PACKAGES: recovered from its product's repository and release, and given no page ----
+    # --- an extra package of extra-packages.txt: recovered from its product's repository and release, and given no page ----
     extra_deb = make_deb(work, 'podup-extra', '1.2.3', 'all', b'extra as released')
     SIZE_OF[sha(extra_deb)] = len(extra_deb)
     extra_row = '\t'.join(['podup-extra', '1.2.3', 'all', 'pool/main/p/podup-extra/podup-extra_1.2.3_all.deb',
                            sha(extra_deb), str(len(extra_deb))]) + '\n'
     with_extra = dict(served)
     with_extra[('podup', 'v1.2.3')] = {'podup_1.2.3_amd64.deb': podup_deb, 'podup-extra_1.2.3_all.deb': extra_deb}
-    declared = {'EXTRA_PACKAGES': 'podup=podup-extra:all'}
+    declared = 'podup=podup-extra:all'
 
-    def extra_case(label, index_tsv=tsv + extra_row, releases=with_extra, env=declared):
+    def extra_case(label, index_tsv=tsv + extra_row, releases=with_extra, entries=declared):
         steps_file = work / f'steps-extra-{label}'
         steps_file.write_text('')
         tree = finished_tree(f'tree-extra-{label}')
+        listing = tree / 'scripts/publish/extra-packages.txt'
+        if entries is None:
+            listing.unlink()
+        else:
+            listing.write_text('# one entry per line\n' + entries + '\n')
         for path in ('scripts/build/build-installers.sh', 'scripts/verify/verify-installers.sh',
                      'scripts/verify/verify-attestations.sh', 'scripts/verify/verify-debs.sh'):
             (tree / path).write_text('#!/usr/bin/env bash\necho "${0##*/} $*" >> "$STEP_LOG"\n')
@@ -278,7 +283,6 @@ with tempfile.TemporaryDirectory() as temp:
         case_env = {'BUILT_INRELEASE': str(kept_built), 'BUILT_PACKAGES': str(packages), 'BUILT_POOL': str(built_pool),
                     'INDEX_NOW': '1800000000', 'GITHUB_OUTPUT': str(work / f'github-output-extra-{label}'),
                     'STEP_LOG': str(steps_file), 'PREFIX_LOG': str(work / f'prefix-extra-{label}')}
-        case_env.update(env)
         objects = {line.split('\t')[3]: b'served' for line in index_tsv.splitlines()}
         result, text, gh_log, case = run_case(f'extra-{label}', rows, releases, served_tsv=index_tsv, bucket_index=served_body,
                                               env_extra=case_env, tree=tree, base_url=LOCAL, bucket_files=objects)
@@ -296,15 +300,18 @@ with tempfile.TemporaryDirectory() as temp:
     installers = [line for line in steps if line.startswith(('build-installers.sh', 'verify-installers.sh'))]
     check(len(installers) == 2 and all(line.split()[-2:] == ['podup', 'epistle'] for line in installers),
           'no installer page is built or verified for an extra: ' + repr(installers))
-    result, text, gh_log, steps = extra_case('malformed', env={'EXTRA_PACKAGES': 'podup=podup-extra:all garbage'})
-    check(result.returncode == 1 and "EXTRA_PACKAGES entry 'garbage' is not <product>=<package>:<arch>" in text
-          and not gh_log, 'a malformed EXTRA_PACKAGES entry refuses the recovery before any download')
+    result, text, gh_log, steps = extra_case('malformed', entries='podup=podup-extra:all garbage')
+    check(result.returncode == 1 and "extra-packages.txt entry 'garbage' is not <product>=<package>:<arch>" in text
+          and not gh_log, 'a malformed extra-packages.txt entry refuses the recovery before any download')
     result, text, gh_log, steps = extra_case('not-in-index', index_tsv=tsv)
-    check(result.returncode == 1 and 'EXTRA_PACKAGES names podup-extra, which the previous index does not hold' in text
+    check(result.returncode == 1 and 'extra-packages.txt names podup-extra, which the previous index does not hold' in text
           and not gh_log, 'an extra declared after the index was published refuses before any download')
-    result, text, gh_log, steps = extra_case('undeclared', env={})
+    result, text, gh_log, steps = extra_case('undeclared', entries='')
     check(result.returncode == 1 and 'podup-extra' in text and '"download"' not in gh_log,
           'an index that holds an extra nobody declares is refused before any download')
+    result, text, gh_log, steps = extra_case('no-list', entries=None)
+    check(result.returncode == 1 and '/scripts/publish/extra-packages.txt, the list of additional packages' in text
+          and not gh_log, 'a recovery with no list of additional packages stops, it does not take it as empty')
     other = dict(served)
     other[('podup', 'v1.2.3')] = {'podup_1.2.3_amd64.deb': podup_deb,
                                  'podup-extra_1.2.3_all.deb': make_deb(work, 'podup-extra', '1.2.3', 'all', b'changed')}

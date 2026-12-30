@@ -74,10 +74,6 @@ env:
   # Architectures to collect and serve. Must match the reprepro distribution
   # (scripts/build/build-repo.sh) and keyring/glyndor.sources.
   ARCHITECTURES: "amd64 arm64"
-  # Additional packages a product's release carries, space separated
-  # "<product>=<package>:<arch>" entries; see docs/product-contract.md and
-  # scripts/publish/extra-packages.sh. recover.yml declares the same list.
-  EXTRA_PACKAGES: ""
 
 jobs:
   publish:
@@ -152,7 +148,7 @@ jobs:
           # A malformed or foreign entry is refused here, before any transfer.
           # shellcheck disable=SC1091 # sourced from this repository
           . scripts/publish/extra-packages.sh
-          parse_extra_packages "${EXTRA_PACKAGES:-}" "$PRODUCTS" "$ARCHITECTURES"
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
           for spec in $PRODUCTS; do
             # "<repo>" or "<repo>:<arch>,<arch>". A bare entry means every
             # architecture the archive serves.
@@ -413,7 +409,7 @@ jobs:
           # An extra is verified like a product: under its own declared name, at the tag of the product that ships it.
           # shellcheck disable=SC1091 # sourced from this repository
           . scripts/publish/extra-packages.sh
-          parse_extra_packages "${EXTRA_PACKAGES:-}" "$PRODUCTS" "$ARCHITECTURES"
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
           for entry in "${EXTRA_ENTRIES[@]}"; do
             read -r p package _ <<< "$entry"
             pinned="$(cat "tags/$p" 2>/dev/null || true)"
@@ -435,7 +431,7 @@ jobs:
           # An extra was built by the workflow of the product that ships it.
           # shellcheck disable=SC1091 # sourced from this repository
           . scripts/publish/extra-packages.sh
-          parse_extra_packages "${EXTRA_PACKAGES:-}" "$PRODUCTS" "$ARCHITECTURES"
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
           for entry in "${EXTRA_ENTRIES[@]}"; do
             read -r p package _ <<< "$entry"
             ./scripts/verify/verify-attestations.sh "$p" "$(cat "tags/$p")" "debs/$package"
@@ -494,7 +490,7 @@ jobs:
           # An extra is served under its own name, so it is compared with what the archive serves under that name.
           # shellcheck disable=SC1091 # sourced from this repository
           . scripts/publish/extra-packages.sh
-          parse_extra_packages "${EXTRA_PACKAGES:-}" "$PRODUCTS" "$ARCHITECTURES"
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
           for entry in "${EXTRA_ENTRIES[@]}"; do
             read -r p package _ <<< "$entry"
             bash ./scripts/verify/check-release-order.sh "$package" "$(cat "tags/$p")" "$ARCHIVE_URL" "" "debs/$package"
