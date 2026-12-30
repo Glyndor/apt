@@ -30,7 +30,7 @@
 # requirements.txt), and only when there is a second signature to check.
 #
 # Usage:
-#   verify-debs.sh [--require-tag] <debs-dir> [<pubkey-b64-file>] [<expected_package>]
+#   verify-debs.sh [--require-tag] [--required-like <name>] <debs-dir> [<pubkey-b64-file>] [<expected_package>]
 #                  [<expected_tag>] [<mldsa65-pubkey-b64-file>] [<pq-required-file>]
 #
 # The ML-DSA-65 key file has the same format as the Ed25519 one, a raw 1952-byte
@@ -39,6 +39,9 @@
 # (`podup # since 2.0`, `Podup`) refuses the run as a malformed local file, since
 # read as a name it would match nothing and drop the requirement in silence.
 # Either file may be absent, which reads as no key and no product required.
+# With --required-like, a required <name> makes the second signature required of
+# these packages too: an extra package is never held to less than the product
+# whose release carries it.
 #
 # Whether a .deb is required is decided by its control Package field, which is
 # bound to the product only when expected_package is given. So while the
@@ -78,9 +81,11 @@ set -euo pipefail
 # on the key file or the package directory, and read as a value it would
 # shift every argument after it.
 REQUIRE_TAG=0
+REQUIRED_LIKE=""
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--require-tag) REQUIRE_TAG=1; shift ;;
+		--required-like) REQUIRED_LIKE="${2:?--required-like needs a package name}"; shift 2 ;;
 		--) shift; break ;;
 		-*) echo "::error::verify-debs.sh: unknown option $1" >&2; exit 2 ;;
 		*) break ;;
@@ -186,7 +191,7 @@ required_list="none"
 [ "${#PQ_REQUIRED[@]}" -eq 0 ] || required_list="${PQ_REQUIRED[*]}"
 this_required=no
 for name in "${PQ_REQUIRED[@]}"; do
-	if [ "$name" = "$EXPECTED_PACKAGE" ]; then
+	if [ "$name" = "$EXPECTED_PACKAGE" ] || [ "$name" = "$REQUIRED_LIKE" ]; then
 		this_required=yes
 	fi
 done
@@ -564,7 +569,7 @@ PYEOF
 	# bound to expected_package above, so a renamed asset cannot leave the list.
 	required=0
 	for name in "${PQ_REQUIRED[@]}"; do
-		[ "$name" = "$pkg" ] && required=1
+		if [ "$name" = "$pkg" ] || [ "$name" = "$REQUIRED_LIKE" ]; then required=1; fi
 	done
 	if [ "$required" -eq 1 ] && [ ! -e "$pq_sig" ] && [ ! -L "$pq_sig" ]; then
 		echo "::error::no ML-DSA-65 signature ($pq_sig) for $(basename "$deb"); $pkg requires the hybrid release signature" >&2

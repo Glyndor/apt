@@ -143,6 +143,9 @@ verify_run() { # $1=step file $2=with|without venv, or unset RUNNER_TEMP -> rc
 	local d="$WORK/verify" root="$WORK/root"
 	rm -rf "$d" "$root"; mkdir -p "$d/scripts/verify" "$d/keyring" "$d/debs/podup" "$d/tags" "$d/rt" "$root/DEBIAN"
 	cp "$HERE/scripts/verify/verify-debs.sh" "$d/scripts/verify/"
+	mkdir -p "$d/scripts/publish"
+	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	: > "$d/scripts/publish/extra-packages.txt"
 	cp "$WORK/ed.b64" "$d/keyring/glyndor-release-ed25519.b64"
 	printf 'Package: podup\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Glyndor <packages@glyndor.net>\nDescription: fixture\n' > "$root/DEBIAN/control"
 	dpkg-deb --root-owner-group --build "$root" "$d/debs/podup/podup_1.0.0_amd64.deb" >/dev/null
@@ -160,7 +163,7 @@ open(sys.argv[2] + ".sig", "wb").write(k.sign(open(sys.argv[2], "rb").read()))' 
 	(
 		cd "$d" || exit 1
 		if [ "$2" = unset ]; then unset RUNNER_TEMP; else export RUNNER_TEMP="$d/rt"; fi
-		PRODUCTS=podup bash "$1" >"$WORK/out" 2>&1
+		PRODUCTS=podup ARCHITECTURES="amd64 arm64" bash "$1" >"$WORK/out" 2>&1
 	)
 }
 used() { [ -s "$WORK/venv-used" ] && echo 1 || echo 0; }

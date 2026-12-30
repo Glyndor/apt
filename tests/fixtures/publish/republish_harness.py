@@ -149,6 +149,7 @@ def build(work, root):
     reader_tree = work / 'reader-tree'
     shutil.copytree(root, reader_tree, ignore=shutil.ignore_patterns('.git', 'tests', 'node_modules', 'target'))
     (reader_tree / 'scripts/verify/read-publication-record.sh').write_text(READER_STAND_IN)
+    (reader_tree / 'scripts/publish/extra-packages.txt').write_text('')
 
     def write_asset(release, name, value):
         # value: the bytes; (bytes, advertised size); or ('sparse', size, advertised size), a file of that size with no
@@ -302,6 +303,9 @@ def build(work, root):
         shutil.copy(root / 'scripts/publish/republish-previous.sh', tree / 'scripts/publish/republish-previous.sh')
         shutil.copy(root / 'scripts/publish/served-index-lib.sh', tree / 'scripts/publish/served-index-lib.sh')
         shutil.copy(root / 'scripts/publish/asset-caps.sh', tree / 'scripts/publish/asset-caps.sh')
+        shutil.copy(root / 'scripts/publish/extra-packages.sh', tree / 'scripts/publish/extra-packages.sh')
+        # A case writes its own list: the committed one is not what these cases are about.
+        (tree / 'scripts/publish/extra-packages.txt').write_text('')
         shutil.copy(root / 'scripts/verify/check-index-baseline.sh', tree / 'scripts/verify/check-index-baseline.sh')
         shutil.copy(root / 'scripts/verify/index-floor.txt', tree / 'scripts/verify/index-floor.txt')
         (tree / '.github/workflows').mkdir(parents=True)

@@ -22,7 +22,8 @@
 # uploaded, and --verify purges the edge and reads the archive back. --prepare does everything up to and including the
 # signature, attestation and control-field checks, and holds no archive key: it downloads and parses the release
 # assets. It leaves in <dir>:
-#   names         the products, one per line, in --products order
+#   names         the packages, one per line: the products in --products order, then the extras of extra-packages.txt
+#   extras        only with extras: their names, which get no page under /install/
 #   rows.tsv      the package set it proved: product, version, arch, pool path, sha256 (tab-separated)
 #   debs/<product>/<product>_<version>_<arch>.deb   the .deb files the rows name
 # --prepare reads the release assets. It holds no bucket credential and reads the bucket nowhere. A release is tried
@@ -81,6 +82,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$ROOT/scripts/publish/served-index-lib.sh"
 # shellcheck disable=SC1091 # the caps of the release assets, sourced from this repository
 . "$ROOT/scripts/publish/asset-caps.sh"
+# shellcheck disable=SC1091 # sourced from this repository
+. "$ROOT/scripts/publish/extra-packages.sh"
 RELEASE_KEY="$ROOT/keyring/glyndor-release-ed25519.b64"
 export LC_ALL=C
 
@@ -224,6 +227,25 @@ prepare_state() {
 		fi
 	done
 
+	# The extras of extra-packages.txt follow the products in names, so a product's release is chosen before its extras are
+	# looked for in it. repo_of is the product whose repository and release a package comes from.
+	declare -A repo_of
+	for name in "${names[@]}"; do
+		repo_of[$name]="$name"
+	done
+	parse_extra_packages "$products" "$archs" || exit 1
+	local -a extras=()
+	local entry owner package extra_arch repo listed_in
+	for entry in "${EXTRA_ENTRIES[@]}"; do
+		read -r owner package extra_arch <<< "$entry"
+		if [ -z "${repo_of[$package]:-}" ]; then
+			names+=("$package")
+			extras+=("$package")
+			repo_of[$package]="$owner"
+		fi
+		only_arch[$package]="${only_arch[$package]:+${only_arch[$package]} }$extra_arch"
+	done
+
 	declare -A version_of arch_seen
 	rows="$WORK/rows"
 	keyring_served="none"
@@ -267,7 +289,9 @@ prepare_state() {
 		printf '%s\t%s\t%s\t%s\t%s\n' "$product" "$version" "$arch" "$path" "$sha" >> "$rows"
 	done 3< "$WORK/rows-sorted"
 	for name in "${names[@]}"; do
-		[ -n "${version_of[$name]:-}" ] || fail "the roster changed since that publication: --products names $name, which the previous index does not hold; the recovery has to wait until the roster is the one that index held, or the bad publication is corrected by publishing forward"
+		listed_in=--products
+		[ "${repo_of[$name]}" = "$name" ] || listed_in=extra-packages.txt
+		[ -n "${version_of[$name]:-}" ] || fail "the roster changed since that publication: $listed_in names $name, which the previous index does not hold; the recovery has to wait until the roster is the one that index held, or the bad publication is corrected by publishing forward"
 	done
 
 	# --- every product .deb is fetched and proved before anything is built --------
@@ -280,8 +304,14 @@ prepare_state() {
 		mkdir -p "$mine"
 		awk -F'\t' -v p="$name" '$1 == p' "$rows" > "$WORK/rows-$name"
 
-		tags="$(gh release list --repo "Glyndor/$name" --limit 100 --json tagName --jq '.[].tagName')" \
-			|| fail "could not list the releases of Glyndor/$name"
+		repo="${repo_of[$name]}"
+		# An extra has one candidate: the release its product's bytes came from.
+		if [ "$repo" = "$name" ]; then
+			tags="$(gh release list --repo "Glyndor/$repo" --limit 100 --json tagName --jq '.[].tagName')" \
+				|| fail "could not list the releases of Glyndor/$repo"
+		else
+			tags="${tag_of[$repo]}"
+		fi
 		printf '%s\n' "$tags" > "$WORK/tags-$name"
 		# The releases are read newest first. A candidate is a release that carries the expected asset names; the first
 		# candidate whose bytes are the ones the signed index names is taken, so a release rebuilt under the same names (see
@@ -290,8 +320,8 @@ prepare_state() {
 		tag=""; tried=0; seen_complete=0
 		while IFS= read -r candidate; do
 			[ -n "$candidate" ] || continue
-			assets="$(gh release view "$candidate" --repo "Glyndor/$name" --json assets --jq '.assets[] | "\(.size) \(.name)"')" \
-				|| fail "could not list the assets of Glyndor/$name $candidate"
+			assets="$(gh release view "$candidate" --repo "Glyndor/$repo" --json assets --jq '.assets[] | "\(.size) \(.name)"')" \
+				|| fail "could not list the assets of Glyndor/$repo $candidate"
 			# The listing is read as publish.yml reads it: the size first, the name last, so a name with spaces is one name.
 			listed=""
 			while IFS= read -r asset_line; do
@@ -320,11 +350,11 @@ prepare_state() {
 						if [ "$asset_name" = "$asset" ]; then size="${asset_line%% *}"; fi
 					done <<< "$assets"
 					case "$size" in
-						''|*[!0-9]*) fail "Glyndor/$name's release asset $asset has a non-numeric size ($size)" ;;
+						''|*[!0-9]*) fail "Glyndor/$repo's release asset $asset has a non-numeric size ($size)" ;;
 					esac
 					cap="$(cap_for "$asset")"
 					[ "$size" -le "$cap" ] \
-						|| fail "Glyndor/$name's release asset $asset advertises $size bytes, over the cap of $cap bytes for a .${asset##*.}"
+						|| fail "Glyndor/$repo's release asset $asset advertises $size bytes, over the cap of $cap bytes for a .${asset##*.}"
 				done
 			done < "$WORK/rows-$name"
 			# One candidate at a time is on disk: the bytes of a candidate that does not match are not kept.
@@ -336,8 +366,8 @@ prepare_state() {
 				deb_name="${name}_${version}_${arch}.deb"
 				patterns+=(--pattern "$deb_name" --pattern "$deb_name.sig")
 			done < "$WORK/rows-$name"
-			gh release download "$candidate" --repo "Glyndor/$name" --dir "$cand" "${patterns[@]}" \
-				|| fail "could not download the packages of Glyndor/$name $candidate"
+			gh release download "$candidate" --repo "Glyndor/$repo" --dir "$cand" "${patterns[@]}" \
+				|| fail "could not download the packages of Glyndor/$repo $candidate"
 			# The bytes are proved against the signed index, after the transfer and before any package is parsed.
 			matched=1
 			while IFS=$'\t' read -r _ _ arch _ sha; do
@@ -348,11 +378,11 @@ prepare_state() {
 				fi
 				got_size="$(stat -c%s "$deb")"
 				[ "$got_size" -le "$MAX_DEB_BYTES" ] \
-					|| fail "Glyndor/$name's release asset ${deb##*/} is $got_size bytes after the download, over the cap of $MAX_DEB_BYTES bytes for a .deb"
+					|| fail "Glyndor/$repo's release asset ${deb##*/} is $got_size bytes after the download, over the cap of $MAX_DEB_BYTES bytes for a .deb"
 				if [ -f "$deb.sig" ]; then
 					got_size="$(stat -c%s "$deb.sig")"
 					[ "$got_size" -le "$MAX_SIG_BYTES" ] \
-						|| fail "Glyndor/$name's release asset ${deb##*/}.sig is $got_size bytes after the download, over the cap of $MAX_SIG_BYTES bytes for a .sig"
+						|| fail "Glyndor/$repo's release asset ${deb##*/}.sig is $got_size bytes after the download, over the cap of $MAX_SIG_BYTES bytes for a .sig"
 				fi
 				[ "$(sha_of "$deb")" = "$sha" ] || matched=0
 			done < "$WORK/rows-$name"
@@ -366,8 +396,8 @@ prepare_state() {
 		done < "$WORK/tags-$name"
 		if [ -z "$tag" ]; then
 			[ "$seen_complete" = 1 ] \
-				|| fail "no release of Glyndor/$name carries $name $version for every architecture the index declares"
-			fail "no release of Glyndor/$name carries the bytes the signed index names for $name $version (tried $tried candidates)"
+				|| fail "no release of Glyndor/$repo carries $name $version for every architecture the index declares"
+			fail "no release of Glyndor/$repo carries the bytes the signed index names for $name $version (tried $tried candidates)"
 		fi
 		tag_of[$name]="$tag"
 	done
@@ -378,9 +408,9 @@ prepare_state() {
 		version="${version_of[$name]}"
 		tag="${tag_of[$name]}"
 		mine="$WORK/debs/$name"
-		"$ROOT/scripts/verify/verify-debs.sh" --require-tag "$mine" "$RELEASE_KEY" "$name" "$tag" \
+		"$ROOT/scripts/verify/verify-debs.sh" --require-tag --required-like "${repo_of[$name]}" "$mine" "$RELEASE_KEY" "$name" "$tag" \
 			|| fail "the .deb files of $name ($tag) do not verify against the release key"
-		"$ROOT/scripts/verify/verify-attestations.sh" "$name" "$tag" "$mine" \
+		"$ROOT/scripts/verify/verify-attestations.sh" "${repo_of[$name]}" "$tag" "$mine" \
 			|| fail "the .deb files of $name ($tag) have no provenance attestation for this release"
 
 		# Only now is a package read: its control fields have to be the ones the index declares.
@@ -398,6 +428,7 @@ prepare_state() {
 	# --- the state --prepare leaves for --publish: the rows it proved, the names and the .deb files they name -----------
 	mkdir -p "$state/debs"
 	printf '%s\n' "${names[@]}" > "$state/names"
+	[ "${#extras[@]}" -eq 0 ] || printf '%s\n' "${extras[@]}" > "$state/extras"
 	cp "$rows" "$state/rows.tsv"
 	for name in "${names[@]}"; do
 		mkdir -p "$state/debs/$name"
@@ -488,10 +519,19 @@ check_removed_gone() { # $1=base-url $2=the list of removed paths
 
 # The purge of the edge and the read-back of the archive, after the record is written. The publish mode runs it at the end;
 # the verify mode runs it alone, as the later step of a workflow that keeps the record in between. One function for both.
+# installer_names: the names of the state that get a page under /install/, which is every one but the extras.
+installer_names() {
+	if [ -f "$state/extras" ]; then
+		grep -vxF -f "$state/extras" "$state/names"
+	else
+		cat "$state/names"
+	fi
+}
+
 verify_state() {
 	[ -f "$state/names" ] || fail "--verify: $state holds no state of --prepare"
-	local -a names=()
-	mapfile -t names < "$state/names"
+	local -a installers=()
+	mapfile -t installers < <(installer_names)
 	[ -f "$state/removed-pool.txt" ] \
 		|| fail "--verify: $state holds no list of the packages this recovery removed (removed-pool.txt); the edge cannot be purged of them"
 	if [ -s "$state/removed-pool.txt" ]; then
@@ -501,7 +541,7 @@ verify_state() {
 	fi
 	PRUNED_PATHS="$state/removed-pool.txt" PURGE_PREFIX=pool/ "$ROOT/scripts/publish/purge-cache.sh" "$base" "$out/public" 300
 	check_removed_gone "$base" "$state/removed-pool.txt"
-	(cd "$out" && "$ROOT/scripts/verify/verify-installers.sh" "$base" public/install "${names[@]}")
+	(cd "$out" && "$ROOT/scripts/verify/verify-installers.sh" "$base" public/install "${installers[@]}")
 	"$ROOT/scripts/verify/verify-published.sh" "$base" "$pubkey" 6 10 600 "$(sha_of "$out/public/dists/stable/InRelease")"
 }
 
@@ -618,7 +658,9 @@ publish_state() {
 		echo "::notice::the archive serves no index that verifies, so the index this recovery built has nothing to be newer than"
 	fi
 	list_removed
-	(cd "$out" && "$ROOT/scripts/build/build-installers.sh" public/install "${names[@]}")
+	local -a installers=()
+	mapfile -t installers < <(installer_names)
+	(cd "$out" && "$ROOT/scripts/build/build-installers.sh" public/install "${installers[@]}")
 	(cd "$out" && "$ROOT/scripts/publish/sync-archive.sh")
 	# From here the bucket holds the index this run built. The record of it is written at once, and the output that tells
 	# the workflow comes last: the workflow keeps the record only when that output says it was written.

@@ -145,6 +145,10 @@ jobs:
           # The caps are defined once, in scripts/publish/asset-caps.sh, which the recovery reads too.
           # shellcheck disable=SC1091 # the caps of the release assets, sourced from this repository
           . scripts/publish/asset-caps.sh
+          # A malformed or foreign entry is refused here, before any transfer.
+          # shellcheck disable=SC1091 # sourced from this repository
+          . scripts/publish/extra-packages.sh
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
           for spec in $PRODUCTS; do
             # "<repo>" or "<repo>:<arch>,<arch>". A bare entry means every
             # architecture the archive serves.
@@ -241,6 +245,8 @@ jobs:
               pq_sig_names=()
               while IFS=' ' read -r size name; do
                 [ -n "$size" ] || continue
+                # A declared extra is not one of the product's own files.
+                is_extra_asset "$p" "${tag#v}" "$name" && continue
                 case "$name" in
                   *_${arch}.deb.mldsa65.sig)
                     pq_sig_names+=("$name")
@@ -325,6 +331,8 @@ jobs:
               fi
               echo "downloaded $arch .deb for $p"
             done
+            # Same tag, same listing, so the same caps; each extra goes into debs/<package>.
+            download_extra_packages "$p" "$tag" "$assets"
             echo "::endgroup::"
             # A product must never ship a keyring-named asset; the real keyring
             # is built locally below. verify-debs.sh hard-fails the publish on
@@ -398,6 +406,15 @@ jobs:
             # is refused before the library is needed.
             ./scripts/verify/verify-debs.sh --require-tag "debs/$p" keyring/glyndor-release-ed25519.b64 "$p" "$tag"
           done
+          # An extra is verified like a product: under its own declared name, at the tag of the product that ships it.
+          # shellcheck disable=SC1091 # sourced from this repository
+          . scripts/publish/extra-packages.sh
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
+          for entry in "${EXTRA_ENTRIES[@]}"; do
+            read -r p package _ <<< "$entry"
+            pinned="$(cat "tags/$p" 2>/dev/null || true)"
+            ./scripts/verify/verify-debs.sh --require-tag --required-like "$p" "debs/$package" keyring/glyndor-release-ed25519.b64 "$package" "$pinned"
+          done
 
       # The release key says who signed a package, not where it was built. Each .deb also has to carry the provenance
       # attestation its own release workflow made for this tag, on a runner GitHub hosts.
@@ -410,6 +427,14 @@ jobs:
             p="${spec%%:*}"
             # A missing tag file gives an empty tag, which the script refuses.
             ./scripts/verify/verify-attestations.sh "$p" "$(cat "tags/$p")" "debs/$p"
+          done
+          # An extra was built by the workflow of the product that ships it.
+          # shellcheck disable=SC1091 # sourced from this repository
+          . scripts/publish/extra-packages.sh
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
+          for entry in "${EXTRA_ENTRIES[@]}"; do
+            read -r p package _ <<< "$entry"
+            ./scripts/verify/verify-attestations.sh "$p" "$(cat "tags/$p")" "debs/$package"
           done
 
       # Whoever can write the bucket can serve an older signed index again. What the last publication put there is
@@ -461,6 +486,14 @@ jobs:
             [ -n "$pinned" ] \
               || { echo "::error::no release tag was pinned for $p; refusing to check a release that cannot be named"; exit 1; }
             bash ./scripts/verify/check-release-order.sh "$p" "$pinned" "$ARCHIVE_URL"
+          done
+          # An extra is served under its own name, so it is compared with what the archive serves under that name.
+          # shellcheck disable=SC1091 # sourced from this repository
+          . scripts/publish/extra-packages.sh
+          parse_extra_packages "$PRODUCTS" "$ARCHITECTURES"
+          for entry in "${EXTRA_ENTRIES[@]}"; do
+            read -r p package _ <<< "$entry"
+            bash ./scripts/verify/check-release-order.sh "$package" "$(cat "tags/$p")" "$ARCHIVE_URL" "" "debs/$package"
           done
 
       - name: Gather the verified packages for the build

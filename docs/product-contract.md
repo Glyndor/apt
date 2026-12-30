@@ -68,3 +68,51 @@ architectures of `ARCHITECTURES`), for epistle-panel `epistle-panel:all`. Then
 `scripts/verify/roster-has-releases.sh` has to pass against the real release, and
 the product's name goes into `keyring/pq-required-products` when the second
 signature becomes mandatory for it.
+
+## Additional packages
+
+A product's release can carry a package besides the product's own, such as
+`epistle-sendmail` in the releases of epistle. The archive serves it only when it
+is declared in `scripts/publish/extra-packages.txt`, one
+`<product>=<package>:<arch>` entry per line; the file holds no entry while there
+are none. An asset that nobody declares is ignored.
+
+### How to declare one
+
+Add a line to `scripts/publish/extra-packages.txt`, with the first release that
+carries the package:
+
+```text
+epistle=epistle-sendmail:all
+```
+
+The publish and the recovery read that one file. Lines that start with `#` are
+comments. A missing or unreadable file stops the run; it does not mean that there
+are no additional packages.
+
+- The product is an entry of `PRODUCTS`. The architecture is one of
+  `ARCHITECTURES`, or `all`. A package built per architecture takes one entry for
+  each.
+- The package is named `<product>-<something>`, is not the name of a product, and
+  is the extra of one product only. A malformed entry stops the run before
+  anything is downloaded.
+- The release of the product has to carry `<package>_<version>_<arch>.deb` and its
+  `.sig`, or the publish stops. The version is the product's: the same tag without
+  its leading `v`.
+- Every other point of this document applies to it under its own name: the size
+  caps, the signatures, the control fields and the provenance attestation of the
+  product's repository and release workflow.
+- It inherits its product's requirement of the second signature: with the product
+  in `keyring/pq-required-products` the extra must carry it too. The extra can
+  also be listed there under its own name.
+- An index published before the package was declared does not hold it, so it
+  cannot be recovered while the entry is there.
+
+### How it is installed
+
+An additional package gets no page at `/install/`. Install the product from its
+page, which adds the archive, and then the package with apt:
+
+```sh
+sudo apt install epistle-sendmail
+```

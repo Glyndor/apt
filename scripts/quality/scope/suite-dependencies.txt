@@ -67,6 +67,7 @@ tests/quality/coverage/check-mutation-coverage-workflows.test.sh -
 tests/quality/scope/mutation-scope.test.sh -
 tests/publication/health-check/health-check-workflow.test.sh -
 tests/publication/publish/publish-workflow-assets.test.sh -
+tests/publish/extra-packages.test.sh python3-cryptography
 tests/publication/publish/publish-workflow-pq-sidecar.test.sh -
 tests/publication/publish/publish-workflow-bootstrap.test.sh -
 tests/publication/publish/publish-workflow-release-order.test.sh -
