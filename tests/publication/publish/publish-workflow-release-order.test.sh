@@ -14,7 +14,11 @@
 # the workflow with the call replaced by `true` and with `|| true` after it, and
 # the refusal has to pass there, so it is shown to come from the call.
 #
-# Requires: python3.
+# The same step also compares every package of EXTRA_PACKAGES, under its own
+# name. Those cases run the real script against an unsigned index behind a
+# stand-in for gpgv: the signature is check-release-order.test.sh's case.
+#
+# Requires: python3, dpkg, dpkg-deb, curl.
 set -u
 
 HERE="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -55,7 +59,8 @@ PY
 # refuses the tag v0.0.1, and the tag the download step would have pinned.
 sandbox() { # $1=name $2=pinned tag or "-" for none -> prints the directory
 	local d="$WORK/$1"
-	mkdir -p "$d/scripts/verify" "$d/tags"
+	mkdir -p "$d/scripts/publish" "$d/scripts/verify" "$d/tags"
+	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
 	cat > "$d/scripts/verify/check-release-order.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s %s %s\n' "$1" "$2" "$3" >> calls.log
@@ -67,11 +72,11 @@ STUB
 }
 
 run_step() { # $1=sandbox $2=step file -> rc
-	(cd "$1" && PRODUCTS="podup:x" ARCHIVE_URL="https://archive.example" bash "$2" >"$WORK/out" 2>&1)
+	(cd "$1" && PRODUCTS="podup:x" ARCHITECTURES="amd64" EXTRA_PACKAGES="" ARCHIVE_URL="https://archive.example" bash "$2" >"$WORK/out" 2>&1)
 }
 
 extract "$WF" > "$WORK/step.sh"
-check "the step was extracted from the workflow" "1" \
+check "the step was extracted from the workflow" "2" \
 	"$(grep -v '^[[:space:]]*#' "$WORK/step.sh" | grep -c 'check-release-order.sh')"
 
 D="$(sandbox newer v1.2.0)"; rc=0; run_step "$D" "$WORK/step.sh" || rc=$?
@@ -85,6 +90,59 @@ D="$(sandbox notag -)"; rc=0; run_step "$D" "$WORK/step.sh" || rc=$?
 check "a missing pinned tag stops the step" "1" "$rc"
 check "and says no release tag was pinned" "1" "$(grep -c 'no release tag was pinned for podup' "$WORK/out")"
 check "and the script was never asked" "0" "$([ -e "$D/calls.log" ] && echo 1 || echo 0)"
+
+# --- the extras, through the real script -----------------------------------------
+mkdir -p "$WORK/bin"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/gpg"
+cat > "$WORK/bin/gpgv" <<'STUB'
+#!/usr/bin/env bash
+while [ $# -gt 1 ]; do
+	[ "$1" != --output ] || out="$2"
+	shift
+done
+cp "$1" "$out"
+STUB
+chmod +x "$WORK/bin/gpg" "$WORK/bin/gpgv"
+
+deb() { # <directory> <package> <version>
+	local root
+	root="$(mktemp -d "$WORK/root.XXXXXX")"
+	mkdir -p "$1" "$root/DEBIAN"
+	printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: fixture\n' \
+		"$2" "$3" > "$root/DEBIAN/control"
+	dpkg-deb --root-owner-group --build "$root" "$1/$2.deb" > /dev/null
+}
+
+extra() { # <name> <served extra version or "-"> <next extra version> -> sets rc, $WORK/out
+	local d="$WORK/extra-$1" index
+	mkdir -p "$d/scripts/publish" "$d/scripts/verify" "$d/keyring" "$d/tags" "$d/site/dists/stable/main/binary-amd64"
+	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
+	cp "$HERE/scripts/verify/check-release-order.sh" "$d/scripts/verify/"
+	printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/verify/check-index-baseline.sh"
+	: > "$d/keyring/glyndor-apt-key.asc"
+	echo v0.19.0 > "$d/tags/podup"
+	deb "$d/debs/podup" podup 0.19.0
+	deb "$d/debs/podup-extra" podup-extra "$3"
+	index="$d/site/dists/stable/main/binary-amd64/Packages"
+	printf 'Package: podup\nVersion: 0.18.0\n\n' > "$index"
+	[ "$2" = "-" ] || printf 'Package: podup-extra\nVersion: %s\n\n' "$2" >> "$index"
+	printf 'Architectures: amd64\nSHA256:\n %s %s main/binary-amd64/Packages\n' \
+		"$(sha256sum "$index" | cut -d' ' -f1)" "$(stat -c%s "$index")" > "$d/site/dists/stable/InRelease"
+	rc=0
+	(cd "$d" && PATH="$WORK/bin:$PATH" PRODUCTS="podup" ARCHITECTURES="amd64" EXTRA_PACKAGES="podup=podup-extra:all" \
+		ARCHIVE_URL="file://$d/site" bash "$WORK/step.sh" > "$WORK/out" 2>&1) || rc=$?
+}
+
+refused="refusing to publish podup-extra: candidate"
+extra epoch "1:0.19.0" 0.19.0
+check "an extra that lost the epoch the served one has is refused" "1" "$rc"
+check "and for that" "1" "$(grep -c "$refused" "$WORK/out")"
+extra revision "0.19.0-2" 0.19.0-1
+check "an extra of a lower revision than the served one is refused" "1" "$rc"
+check "and for that" "1" "$(grep -c "$refused" "$WORK/out")"
+extra first - 0.19.0
+check "the first publication of an extra is accepted" "0" "$rc"
+check "and said to be one" "1" "$(grep -c 'podup-extra is not served yet' "$WORK/out")"
 
 # --- the controls: the same refusal, with the call neutralised ----------------
 mutate() { # $1=name $2=sed expression

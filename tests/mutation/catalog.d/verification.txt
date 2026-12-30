@@ -35,7 +35,7 @@ verify-debs-key-file-missing	scripts/verify/verify-debs.sh	[ -f "$KEY_FILE" ] ||
 verify-debs-no-keys	scripts/verify/verify-debs.sh	[ "${#KEYS[@]}" -ge 1 ] || { echo "::error::release public key $KEY_FILE has no keys" >&2; exit 1; }	[ "${#KEYS[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
 verify-debs-no-debs	scripts/verify/verify-debs.sh	[ "${#debs[@]}" -ge 1 ] || { echo "::error::no .deb files to verify in $DEBS_DIR" >&2; exit 1; }	[ "${#debs[@]}" -ge 1 ] || true	tests/verify/verify-debs.test.sh
 verify-debs-pq-required	scripts/verify/verify-debs.sh	if [ "$required" -eq 1 ] && [ ! -e "$pq_sig" ] && [ ! -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
-verify-debs-pq-required-match	scripts/verify/verify-debs.sh	[ "$name" = "$pkg" ] && required=1	true	tests/verify/verify-debs-hybrid.test.sh
+verify-debs-pq-required-match	scripts/verify/verify-debs.sh	if [ "$name" = "$pkg" ] || [ "$name" = "$REQUIRED_LIKE" ]; then required=1; fi	true	tests/verify/verify-debs-hybrid.test.sh
 verify-debs-pq-sidecar-present	scripts/verify/verify-debs.sh	if [ -e "$pq_sig" ] || [ -L "$pq_sig" ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
 verify-debs-pq-no-key	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -eq 0 ]; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
 verify-debs-pq-key-file-check	scripts/verify/verify-debs.sh	if [ "${#MLDSA_KEYS[@]}" -ge 1 ] && ! mldsa check-keys "${MLDSA_KEYS[@]}"; then	if false; then	tests/verify/verify-debs-hybrid.test.sh
@@ -105,3 +105,4 @@ verify-debs-architecture-from-the-file	scripts/verify/verify-debs.sh	dpkg-deb -f
 # The provenance gate of the product .deb files (scripts/verify/verify-attestations.sh).
 verify-attestations-refusal-exits	scripts/verify/verify-attestations.sh	die() { echo "::error::verify-attestations: $*" >&2; exit 1; }	die() { echo "::error::verify-attestations: $*" >&2; }	tests/verify/verify-attestations.test.sh
 verify-attestations-hosted-runners	scripts/verify/verify-attestations.sh	--deny-self-hosted-runners > /dev/null	> /dev/null	tests/verify/verify-attestations.test.sh
+verify-debs-pq-inherited	scripts/verify/verify-debs.sh	if [ "$name" = "$pkg" ] || [ "$name" = "$REQUIRED_LIKE" ]; then required=1; fi	if [ "$name" = "$pkg" ]; then required=1; fi	tests/publish/extra-packages.test.sh

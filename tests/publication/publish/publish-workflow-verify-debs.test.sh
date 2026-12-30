@@ -75,6 +75,8 @@ sandbox() { # $1=name $2=good|bad -> prints the directory
 	local d="$WORK/$1" root="$WORK/root-$1"
 	mkdir -p "$d/scripts/verify" "$d/keyring" "$d/debs/podup" "$d/tags" "$root/DEBIAN"
 	cp "$HERE/scripts/verify/verify-debs.sh" "$d/scripts/verify/"
+	mkdir -p "$d/scripts/publish"
+	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
 	cp "$WORK/key.b64" "$d/keyring/glyndor-release-ed25519.b64"
 	printf 'Package: podup\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Glyndor <packages@glyndor.net>\nDescription: fixture\n' > "$root/DEBIAN/control"
 	dpkg-deb --root-owner-group --build "$root" "$d/debs/podup/podup_1.0.0_amd64.deb" >/dev/null
@@ -93,11 +95,12 @@ PY
 }
 
 run_step() { # $1=sandbox $2=step file -> rc
-	(cd "$1" && PRODUCTS="podup:x" bash "$2" >"$WORK/out" 2>&1)
+	(cd "$1" && PRODUCTS="podup:x" ARCHITECTURES="amd64 arm64" bash "$2" >"$WORK/out" 2>&1)
 }
 
 extract "$WF" > "$WORK/step.sh"
-check "the step was extracted from the workflow" "1" \
+# One call for the products, one for the extra packages (tests/publish/extra-packages.test.sh).
+check "the step was extracted from the workflow" "2" \
 	"$(grep -v '^[[:space:]]*#' "$WORK/step.sh" | grep -c 'verify-debs.sh')"
 
 D="$(sandbox good good)"; rc=0; run_step "$D" "$WORK/step.sh" || rc=$?

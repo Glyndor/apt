@@ -29,6 +29,7 @@ env:
   # The same archive, products and architectures as publish.yml.
   ARCHIVE_URL: "https://apt.glyndor.net"
   PRODUCTS: "podup epistle podman"
+  EXTRA_PACKAGES: ""
 
 jobs:
   recover:

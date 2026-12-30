@@ -19,7 +19,7 @@ from pathlib import Path
 
 root = Path.cwd()
 sys.path.insert(0, str(root / 'tests/fixtures/publish'))
-from republish_harness import build, sha
+from republish_harness import build, make_deb, sha
 
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
@@ -253,6 +253,64 @@ with tempfile.TemporaryDirectory() as temp:
     check(result.returncode == 1 and f"{LOCAL}/pool/main/p/podup/podup%2Bx%7ey_9.9.9_amd64.deb still answers 200" in result.stdout + result.stderr
           and 'read-back' not in steps,
           'a mixed-escape spelling of a removed package that still answers 200 fails the step, and that URL is named')
+
+    # --- an extra package of EXTRA_PACKAGES: recovered from its product's repository and release, and given no page ----
+    extra_deb = make_deb(work, 'podup-extra', '1.2.3', 'all', b'extra as released')
+    SIZE_OF[sha(extra_deb)] = len(extra_deb)
+    extra_row = '\t'.join(['podup-extra', '1.2.3', 'all', 'pool/main/p/podup-extra/podup-extra_1.2.3_all.deb',
+                           sha(extra_deb), str(len(extra_deb))]) + '\n'
+    with_extra = dict(served)
+    with_extra[('podup', 'v1.2.3')] = {'podup_1.2.3_amd64.deb': podup_deb, 'podup-extra_1.2.3_all.deb': extra_deb}
+    declared = {'EXTRA_PACKAGES': 'podup=podup-extra:all'}
+
+    def extra_case(label, index_tsv=tsv + extra_row, releases=with_extra, env=declared):
+        steps_file = work / f'steps-extra-{label}'
+        steps_file.write_text('')
+        tree = finished_tree(f'tree-extra-{label}')
+        for path in ('scripts/build/build-installers.sh', 'scripts/verify/verify-installers.sh',
+                     'scripts/verify/verify-attestations.sh', 'scripts/verify/verify-debs.sh'):
+            (tree / path).write_text('#!/usr/bin/env bash\necho "${0##*/} $*" >> "$STEP_LOG"\n')
+        new_tsv = built_tsv + (extra_row if 'podup-extra' in index_tsv else '')
+        packages = work / f'built-packages-extra-{label}'
+        packages.write_bytes(stanzas(new_tsv))
+        built_pool = work / f'built-pool-extra-{label}'
+        built_pool.write_text(''.join(line.split('\t')[3] + '\n' for line in new_tsv.splitlines()))
+        case_env = {'BUILT_INRELEASE': str(kept_built), 'BUILT_PACKAGES': str(packages), 'BUILT_POOL': str(built_pool),
+                    'INDEX_NOW': '1800000000', 'GITHUB_OUTPUT': str(work / f'github-output-extra-{label}'),
+                    'STEP_LOG': str(steps_file), 'PREFIX_LOG': str(work / f'prefix-extra-{label}')}
+        case_env.update(env)
+        objects = {line.split('\t')[3]: b'served' for line in index_tsv.splitlines()}
+        result, text, gh_log, case = run_case(f'extra-{label}', rows, releases, served_tsv=index_tsv, bucket_index=served_body,
+                                              env_extra=case_env, tree=tree, base_url=LOCAL, bucket_files=objects)
+        return result, text, gh_log, steps_file.read_text().splitlines()
+
+    result, text, gh_log, steps = extra_case('recovered')
+    check(result.returncode == 0, 'a declared extra is recovered with its product: ' + repr(text[-300:]))
+    check(any('"download"' in line and 'podup-extra_1.2.3_all.deb' in line and 'Glyndor/podup"' in line
+              for line in gh_log.splitlines()) and 'Glyndor/podup-extra' not in gh_log,
+          'it is downloaded from the repository of its product')
+    check(any(line.startswith('verify-attestations.sh podup v1.2.3 ') and line.endswith('/debs/podup-extra') for line in steps),
+          'its attestation is that of its product')
+    check(any(line.startswith('verify-debs.sh --require-tag --required-like podup ') and '/debs/podup-extra ' in line
+              for line in steps), 'it is held to the second signature its product is held to')
+    installers = [line for line in steps if line.startswith(('build-installers.sh', 'verify-installers.sh'))]
+    check(len(installers) == 2 and all(line.split()[-2:] == ['podup', 'epistle'] for line in installers),
+          'no installer page is built or verified for an extra: ' + repr(installers))
+    result, text, gh_log, steps = extra_case('malformed', env={'EXTRA_PACKAGES': 'podup=podup-extra:all garbage'})
+    check(result.returncode == 1 and "EXTRA_PACKAGES entry 'garbage' is not <product>=<package>:<arch>" in text
+          and not gh_log, 'a malformed EXTRA_PACKAGES entry refuses the recovery before any download')
+    result, text, gh_log, steps = extra_case('not-in-index', index_tsv=tsv)
+    check(result.returncode == 1 and 'EXTRA_PACKAGES names podup-extra, which the previous index does not hold' in text
+          and not gh_log, 'an extra declared after the index was published refuses before any download')
+    result, text, gh_log, steps = extra_case('undeclared', env={})
+    check(result.returncode == 1 and 'podup-extra' in text and '"download"' not in gh_log,
+          'an index that holds an extra nobody declares is refused before any download')
+    other = dict(served)
+    other[('podup', 'v1.2.3')] = {'podup_1.2.3_amd64.deb': podup_deb,
+                                 'podup-extra_1.2.3_all.deb': make_deb(work, 'podup-extra', '1.2.3', 'all', b'changed')}
+    result, text, gh_log, steps = extra_case('differ', releases=other)
+    check(result.returncode == 1 and 'no release of Glyndor/podup carries the bytes the signed index names for podup-extra 1.2.3' in text,
+          'an extra whose release carries other bytes is refused')
 
 print(f'{passed[0]} passed, 0 failed')
 print(f'DONE republish-previous-record.test.sh {passed[0]} 0')

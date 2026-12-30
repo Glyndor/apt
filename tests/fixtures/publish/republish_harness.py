@@ -302,6 +302,7 @@ def build(work, root):
         shutil.copy(root / 'scripts/publish/republish-previous.sh', tree / 'scripts/publish/republish-previous.sh')
         shutil.copy(root / 'scripts/publish/served-index-lib.sh', tree / 'scripts/publish/served-index-lib.sh')
         shutil.copy(root / 'scripts/publish/asset-caps.sh', tree / 'scripts/publish/asset-caps.sh')
+        shutil.copy(root / 'scripts/publish/extra-packages.sh', tree / 'scripts/publish/extra-packages.sh')
         shutil.copy(root / 'scripts/verify/check-index-baseline.sh', tree / 'scripts/verify/check-index-baseline.sh')
         shutil.copy(root / 'scripts/verify/index-floor.txt', tree / 'scripts/verify/index-floor.txt')
         (tree / '.github/workflows').mkdir(parents=True)

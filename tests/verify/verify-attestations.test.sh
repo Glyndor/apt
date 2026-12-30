@@ -111,12 +111,15 @@ PY
 
 run_step() { # <step file> -> sets rc, in a sandbox holding one product release
 	local d="$WORK/sandbox"
-	rm -rf "$d"; mkdir -p "$d/scripts/verify" "$d/debs/podup" "$d/tags"
+	rm -rf "$d"; mkdir -p "$d/scripts/verify" "$d/scripts/publish" "$d/debs/podup" "$d/debs/podup-extra" "$d/tags"
 	cp "$SCRIPT" "$d/scripts/verify/"
+	cp "$HERE/scripts/publish/extra-packages.sh" "$d/scripts/publish/"
 	: > "$d/debs/podup/podup_1.0.0_amd64.deb"
+	: > "$d/debs/podup-extra/podup-extra_1.0.0_all.deb"
 	echo v1.0.0 > "$d/tags/podup"
+	: > "$GH_LOG"
 	rc=0
-	(cd "$d" && PRODUCTS="podup:amd64" bash "$1" > "$WORK/out" 2>&1) || rc=$?
+	(cd "$d" && PRODUCTS="podup:amd64" ARCHITECTURES="amd64" EXTRA_PACKAGES="${EXTRA:-}" bash "$1" > "$WORK/out" 2>&1) || rc=$?
 }
 
 extract "$WF" > "$WORK/step.sh"
@@ -124,6 +127,13 @@ run_step "$WORK/step.sh"
 check "the publish step admits a verified package" "0" "$rc"
 GH_REJECT=_amd64.deb run_step "$WORK/step.sh"
 check "the publish step stops when verification fails" "1" "$rc"
+
+check "with no extra declared, only the product is verified" "0" "$(grep -c 'podup-extra' "$GH_LOG")"
+EXTRA=podup=podup-extra:all run_step "$WORK/step.sh"
+check "the publish step admits a verified extra" "0" "$rc"
+check "bound to the product's repo, workflow and tag" "1" "$(asked podup debs/podup-extra/podup-extra_1.0.0_all.deb refs/tags/v1.0.0)"
+EXTRA=podup=podup-extra:all GH_REJECT=_all.deb run_step "$WORK/step.sh"
+check "the publish step stops when an extra's attestation fails" "1" "$rc"
 
 # The control: with the call replaced by true, the failing one passes.
 sed 's|^\( *\)\./scripts/verify/verify-attestations\.sh .*|\1true|' "$WF" > "$WORK/publish-cut.yml"

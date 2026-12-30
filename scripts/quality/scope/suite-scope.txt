@@ -413,6 +413,13 @@ tests/publication/publish/publish-workflow-assets.test.sh
 	tests/publication/publish/**
 	.github/workflows/publish.yml
 
+tests/publish/extra-packages.test.sh
+	tests/publish/**
+	.github/workflows/publish.yml
+	scripts/publish/asset-caps.sh
+	scripts/publish/extra-packages.sh
+	scripts/verify/verify-debs.sh
+
 tests/publication/publish/publish-workflow-pq-sidecar.test.sh
 	tests/publication/publish/**
 	.github/workflows/publish.yml
@@ -423,17 +430,21 @@ tests/publication/publish/publish-workflow-mldsa-venv.test.sh
 	keyring/glyndor-release-mldsa65.b64
 	tests/publication/publish/**
 	.github/workflows/publish.yml
+	scripts/publish/extra-packages.sh
 
 tests/publication/publish/publish-workflow-verify-debs.test.sh
 	scripts/verify/verify-debs.sh
 	tests/publication/publish/**
 	.github/workflows/publish.yml
+	scripts/publish/extra-packages.sh
 
 tests/verify/verify-attestations.test.sh
 	scripts/verify/verify-attestations.sh
 	.github/workflows/publish.yml
+	scripts/publish/extra-packages.sh
 
 tests/publication/publish/publish-workflow-release-order.test.sh
+	scripts/publish/extra-packages.sh
 	scripts/verify/check-release-order.sh
 	tests/publication/publish/**
 	.github/workflows/publish.yml
